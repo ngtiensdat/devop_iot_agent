@@ -1,8 +1,8 @@
 export const CATEGORIES = [
-  { id: "python", label: "🐍 Python", order: 1 },
-  { id: "devops", label: "⚙️ DevOps", order: 2 },
-  { id: "agent", label: "🤖 AI Agent", order: 3 },
-  { id: "iot", label: "📡 IoT", order: 4 },
+  { id: "python", label: "🐍 Python (Nền tảng)", order: 1 },
+  { id: "iot", label: "📡 IoT (Từ giả lập → thật)", order: 2 },
+  { id: "agent", label: "🤖 AI Agent (Tự chủ)", order: 3 },
+  { id: "devops", label: "⚙️ DevOps (Vận hành)", order: 4 },
 ];
 
 export const DEFAULT_NOTES = [
@@ -10,165 +10,202 @@ export const DEFAULT_NOTES = [
   {
     id: "py-01-setup-typing",
     category: "python",
-    title: "Bài 1: Môi trường `uv`, Type Hints & Pydantic v2",
-    content: `# Bài 1: Môi trường \`uv\`, Type Hints & Pydantic v2
+    title: "1.1 Môi trường uv, Cấu trúc Project & Pydantic v2",
+    content: `# 1.1 Môi trường uv, Cấu trúc Project & Pydantic v2
 
-> **Mục tiêu:** Chuyển từ viết script Python chạy được sang viết code Python **chuẩn production, dễ bảo trì, validate dữ liệu chặt chẽ**.
+> **🎯 Mục tiêu:** Làm chủ cách khởi tạo project Python chuẩn hiện đại, quản lý dependency sạch sẽ và validate dữ liệu chặt chẽ.
 
-## 1. Quản lý môi trường hiện đại với \`uv\`
-Thay vì \`pip\` + \`venv\` rời rạc, dùng \`uv\` (nhanh gấp 10–100x):
+## 📌 Các mục cần học & tự ghi chú
+- **Quản lý môi trường với \`uv\`:** \`uv init\`, \`uv add\`, \`uv run\`, \`pyproject.toml\`, \`uv.lock\`
+- **Lint & Format:** Cấu hình và chạy \`ruff check\` / \`ruff format\`
+- **Type Hints cơ bản:** \`list[str]\`, \`dict[str, Any]\`, \`Optional\`, \`Union\` (\`|\`)
+- **Mô hình dữ liệu:** Phân biệt \`dataclass\` và \`Pydantic BaseModel\` (Field, validator, \`model_dump_json\`)
 
-\`\`\`bash
-# Khởi tạo project mới
-uv init my-iot-agent
-cd my-iot-agent
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Khởi tạo 1 project Python mới bằng \`uv\`
+- [ ] Viết model \`SensorReading\` (device_id, temperature, humidity, timestamp) bằng Pydantic v2 có kiểm tra ngưỡng hợp lệ
 
-# Thêm thư viện (tự tạo .venv và cập nhật pyproject.toml + uv.lock)
-uv add pydantic fastapi httpx paho-mqtt
-
-# Chạy file
-uv run python main.py
-\`\`\`
-
-## 2. Type Hints & Pydantic v2
-Trong dự án lớn (IoT + Agent), dữ liệu từ cảm biến hoặc LLM rất dễ sai định dạng. Dùng \`Pydantic\` để ép kiểu và kiểm tra ngay ở biên hệ thống:
-
-\`\`\`python
-from datetime import datetime
-from pydantic import BaseModel, Field
-
-class SensorReading(BaseModel):
-    device_id: str = Field(min_length=3)
-    temperature: float = Field(ge=-40, le=125)
-    humidity: float = Field(ge=0, le=100)
-    recorded_at: datetime = Field(default_factory=datetime.utcnow)
-
-data = SensorReading(device_id="esp32-livingroom", temperature=28.5, humidity=64)
-print(data.model_dump_json())
-\`\`\`
-
-## 📝 Ghi chú cá nhân
-- *Thêm ghi chú của bạn khi học bài này bằng nút **Sửa / Ghi chú** ở góc trên!*
+## 📝 Ghi chú bài học của tôi
+- *(Gõ nội dung bạn tự học và dán ảnh minh họa vào đây...)*
 `,
   },
   {
     id: "py-02-asyncio",
     category: "python",
-    title: "Bài 2: Asyncio, Queue & Graceful Shutdown",
-    content: `# Bài 2: Asyncio, Queue & Graceful Shutdown
+    title: "1.2 Asyncio, Queue & Xử lý bất đồng bộ",
+    content: `# 1.2 Asyncio, Queue & Xử lý bất đồng bộ
 
-> **Mục tiêu:** Chạy đồng thời nhiều tác vụ I/O (nhận tin nhắn MQTT, gọi API LLM, ghi DB) mà không nghẽn luồng.
+> **🎯 Mục tiêu:** Hiểu và viết được chương trình chạy đồng thời nhiều tác vụ I/O (nhận dữ liệu cảm biến, gọi API LLM, ghi DB).
 
-## 1. Producer – Consumer với \`asyncio.Queue\`
-Khi cảm biến gửi dữ liệu liên tục, không nên xử lý nặng ngay lúc nhận. Hãy đẩy vào \`Queue\` để worker xử lý dần:
+## 📌 Các mục cần học & tự ghi chú
+- **Cơ chế Event Loop:** \`async def\`, \`await\`, coroutine vs task
+- **Chạy song song:** \`asyncio.create_task\`, \`asyncio.gather\`, xử lý \`TimeoutError\`
+- **Mô hình Producer – Consumer:** \`asyncio.Queue\` để tách luồng nhận tin và luồng xử lý
+- **HTTP Client bất đồng bộ:** Dùng \`httpx.AsyncClient\` (retry, timeout)
+- **Graceful Shutdown:** Bắt tín hiệu dừng (\`SIGINT\`/\`SIGTERM\`) để đóng kết nối an toàn
 
-\`\`\`python
-import asyncio
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Viết script tạo 3 tác vụ giả lập gửi dữ liệu vào \`asyncio.Queue\` và 1 worker đọc ra xử lý
+- [ ] Dùng \`httpx.AsyncClient\` gọi song song 3 API công khai bằng \`asyncio.gather\`
 
-async def sensor_producer(queue: asyncio.Queue):
-    for i in range(5):
-        await queue.put({"device": "esp32-01", "temp": 25 + i})
-        await asyncio.sleep(0.5)
-
-async def agent_consumer(queue: asyncio.Queue):
-    while True:
-        event = await queue.get()
-        print("Xử lý:", event)
-        queue.task_done()
-\`\`\`
-
-## 2. Structured Logging
-Tránh dùng \`print()\` trong service chạy 24/7. Hãy dùng \`logging\` chuẩn (hoặc \`structlog\`) để dễ lọc log trên Docker/Grafana.
-
-## 📝 Ghi chú cá nhân
-- ...
+## 📝 Ghi chú bài học của tôi
+- 
 `,
   },
   {
-    id: "py-03-testing",
+    id: "py-03-fastapi",
     category: "python",
-    title: "Bài 3: Testing với pytest & Ruff Linter",
-    content: `# Bài 3: Testing với pytest & Ruff Linter
+    title: "1.3 FastAPI, Config & Structured Logging",
+    content: `# 1.3 FastAPI, Config & Structured Logging
 
-## 1. Kiểm thử tự động với \`pytest\`
-\`\`\`python
-import pytest
-from pydantic import ValidationError
-from models import SensorReading
+> **🎯 Mục tiêu:** Xây dựng Backend Service Python chuẩn chỉnh để làm cầu nối giữa IoT và AI Agent.
 
-def test_invalid_temperature_raises():
-    with pytest.raises(ValidationError):
-        SensorReading(device_id="esp32-01", temperature=999, humidity=50)
-\`\`\`
+## 📌 Các mục cần học & tự ghi chú
+- **Cấu trúc thư mục FastAPI:** Tách \`routers/\`, \`schemas/\`, \`services/\`, \`core/config.py\`
+- **Quản lý cấu hình:** Dùng \`pydantic-settings\` đọc biến môi trường từ \`.env\`
+- **Lifecycle:** \`lifespan\` (khởi tạo/đóng kết nối DB, MQTT khi server bật/tắt)
+- **Background & Realtime:** \`BackgroundTasks\`, \`WebSocket\` hoặc \`SSE\`
+- **Logging:** Cấu hình \`logging\` chuẩn (level INFO/WARNING/ERROR, format JSON hoặc timestamp rõ ràng)
 
-## 2. Format & Lint siêu nhanh bằng \`ruff\`
-\`\`\`bash
-uv run ruff check .
-uv run ruff format .
-\`\`\`
-`,
-  },
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Tạo FastAPI service có endpoint \`GET /health\` và \`POST /telemetry\` (validate bằng Pydantic)
+- [ ] Thay toàn bộ \`print()\` bằng \`logger.info()\` / \`logger.error()\`
 
-  // ================= DEVOPS =================
-  {
-    id: "devops-01-docker",
-    category: "devops",
-    title: "Bài 1: Docker Multi-stage & Compose Production",
-    content: `# Bài 1: Docker Multi-stage & Compose Production
-
-> **Mục tiêu:** Đóng gói ứng dụng nhẹ, bảo mật, có \`healthcheck\` và tự phục hồi.
-
-## 1. Multi-stage Dockerfile cho Python
-Tách bước build (cài compiler) và bước runtime để image nhẹ hơn đáng kể:
-
-\`\`\`dockerfile
-FROM python:3.12-slim AS builder
-WORKDIR /app
-COPY pyproject.toml uv.lock ./
-RUN pip install uv && uv sync --frozen --no-dev
-
-FROM python:3.12-slim
-RUN useradd -m -u 1000 appuser
-WORKDIR /app
-COPY --from=builder /app/.venv /app/.venv
-COPY . .
-USER appuser
-ENV PATH="/app/.venv/bin:$PATH"
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-\`\`\`
-
-## 2. Docker Compose cho Stack IoT + Agent
-Kết nối các container qua internal network (\`depends_on\` + \`condition: service_healthy\`).
+## 📝 Ghi chú bài học của tôi
+- 
 `,
   },
   {
-    id: "devops-02-cicd",
-    category: "devops",
-    title: "Bài 2: GitHub Actions CI/CD",
-    content: `# Bài 2: GitHub Actions CI/CD
+    id: "py-04-testing",
+    category: "python",
+    title: "1.4 Testing với pytest & Mock",
+    content: `# 1.4 Testing với pytest & Mock
 
-> **Mục tiêu:** Mỗi lần \`git push\`, hệ thống tự động chạy lint, test, build và deploy.
+> **🎯 Mục tiêu:** Đảm bảo code chạy đúng trước khi đẩy lên GitHub Actions (CI/CD).
 
-## Luồng CI cơ bản (\`.github/workflows/ci.yml\`)
-1. Checkout code
-2. Cài Python + \`uv\`
-3. Chạy \`ruff check\` & \`pytest\`
-4. Build & push Docker image lên GHCR (GitHub Container Registry) hoặc deploy trang tĩnh lên GitHub Pages.
+## 📌 Các mục cần học & tự ghi chú
+- **Cơ bản về \`pytest\`:** Quy tắc đặt tên file \`test_*.py\`, \`assert\`, \`pytest.raises\`
+- **Fixtures:** Dùng \`@pytest.fixture\` tái sử dụng dữ liệu test / TestClient
+- **Test Async:** Cấu hình và dùng \`pytest-asyncio\`
+- **Mocking:** Dùng \`unittest.mock\` / \`monkeypatch\` giả lập API LLM hoặc MQTT Broker khi test
 
-## 📝 Ghi chú cá nhân
-- Ngay trong repo này đã có file \`.github/workflows/deploy-pages.yml\` làm ví dụ thực tế!
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Viết ít nhất 5 unit test cho các Pydantic model và FastAPI endpoint ở bài trước
+- [ ] Chạy \`uv run pytest\` và \`uv run ruff check .\` đạt 0 lỗi
+
+## 📝 Ghi chú bài học của tôi
+- 
+`,
+  },
+
+  // ================= IOT =================
+  {
+    id: "iot-01-architecture",
+    category: "iot",
+    title: "2.1 Kiến trúc IoT & Giao thức truyền tin",
+    content: `# 2.1 Kiến trúc IoT & Giao thức truyền tin
+
+> **🎯 Mục tiêu:** Nắm bức tranh toàn cảnh cách một thiết bị vật lý nói chuyện với server và AI.
+
+## 📌 Các mục cần học & tự ghi chú
+- **4 tầng kiến trúc IoT:** Thiết bị/Cảm biến (Edge) → Gateway/Network → Broker/Backend → Ứng dụng/AI
+- **So sánh giao thức:** HTTP REST vs WebSocket vs **MQTT** vs CoAP (tại sao IoT ưu tiên MQTT?)
+- **Định dạng dữ liệu:** JSON vs Binary (tối ưu băng thông & pin)
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Vẽ sơ đồ luồng dữ liệu cho bài toán *Phòng thông minh* (Cảm biến nhiệt độ + Quạt/Đèn)
+- [ ] Thiết kế quy ước đặt tên MQTT Topic (ví dụ: \`home/{room}/{device}/telemetry\` và \`.../cmd\`)
+
+## 📝 Ghi chú bài học của tôi
+- 
 `,
   },
   {
-    id: "devops-03-linux-monitor",
-    category: "devops",
-    title: "Bài 3: Linux, Reverse Proxy & Monitoring",
-    content: `# Bài 3: Linux, Reverse Proxy & Monitoring
+    id: "iot-02-mqtt-broker",
+    category: "iot",
+    title: "2.2 MQTT & Mosquitto Broker",
+    content: `# 2.2 MQTT & Mosquitto Broker
 
-## Checklist vận hành VPS / Edge Server (Raspberry Pi)
-- **Nginx / Caddy / Traefik:** Làm Reverse Proxy + tự động cấp chứng chỉ HTTPS (Let's Encrypt).
-- **Systemd / Docker restart policy:** \`restart: unless-stopped\` để tự bật lại khi mất điện.
-- **Observability:** Thu thập metrics bằng **Prometheus** và vẽ dashboard bằng **Grafana** (CPU, RAM, số tin nhắn MQTT/giây, độ trễ LLM).
+> **🎯 Mục tiêu:** Cài đặt và làm chủ giao thức cốt lõi của IoT bằng Mosquitto Broker.
+
+## 📌 Các mục cần học & tự ghi chú
+- **Mô hình Pub/Sub:** Publisher, Subscriber, Broker
+- **Topic & Wildcards:** Phân cấp bằng \`/\`, ký tự đại diện \`+\` (1 cấp) và \`#\` (nhiều cấp)
+- **Độ tin cậy (QoS):** QoS 0 (tối đa 1 lần), QoS 1 (ít nhất 1 lần), QoS 2 (chính xác 1 lần)
+- **Tính năng nâng cao:** Retained Message, Last Will and Testament (LWT - báo mất kết nối)
+- **Bảo mật cơ bản:** Cấu hình username/password trên \`mosquitto.conf\`
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Chạy Mosquitto Broker bằng Docker (\`eclipse-mosquitto\`)
+- [ ] Dùng MQTTX (hoặc \`mosquitto_pub\` / \`mosquitto_sub\`) thử gửi và nhận tin nhắn với QoS 1 và Retained flag
+
+## 📝 Ghi chú bài học của tôi
+- 
+`,
+  },
+  {
+    id: "iot-03-python-simulator",
+    category: "iot",
+    title: "2.3 Giả lập thiết bị IoT bằng Python",
+    content: `# 2.3 Giả lập thiết bị IoT bằng Python
+
+> **🎯 Mục tiêu:** Chưa cần mua mạch thật vẫn lập trình và test được toàn bộ luồng IoT end-to-end.
+
+## 📌 Các mục cần học & tự ghi chú
+- **Thư viện MQTT cho Python:** \`paho-mqtt\` (sync) và \`aiomqtt\` (async)
+- **Viết Sensor Node:** Đọc/sinh dữ liệu giả lập, đóng gói JSON, publish định kỳ
+- **Viết Actuator Node:** Subscribe topic lệnh (\`cmd\`), parse JSON và đổi trạng thái thiết bị (ON/OFF)
+- **Xử lý sự cố:** Auto-reconnect khi rớt mạng, heartbeat (báo thiết bị còn sống)
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Viết \`sensor_sim.py\` gửi nhiệt độ/độ ẩm mỗi 3 giây lên Mosquitto
+- [ ] Viết \`fan_sim.py\` lắng nghe lệnh \`{"state": "ON"}\` / \`{"state": "OFF"}\` và in ra trạng thái quạt
+
+## 📝 Ghi chú bài học của tôi
+- 
+`,
+  },
+  {
+    id: "iot-04-storage-alert",
+    category: "iot",
+    title: "2.4 Lưu trữ dữ liệu & Rule cảnh báo",
+    content: `# 2.4 Lưu trữ dữ liệu & Rule cảnh báo
+
+> **🎯 Mục tiêu:** Thu thập dữ liệu từ Broker về Backend để lưu lịch sử và xử lý ngưỡng tự động.
+
+## 📌 Các mục cần học & tự ghi chú
+- **Bridge MQTT → Backend:** Worker Python subscribe \`home/+/+/telemetry\`
+- **Database cho IoT:** Lưu chuỗi thời gian với PostgreSQL / TimescaleDB (hoặc SQLite khi học)
+- **Rule Engine cơ bản:** Phát hiện vượt ngưỡng (VD: \`temp > 35°C\` liên tục 3 lần), chống spam cảnh báo (cooldown)
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Viết FastAPI + MQTT worker nhận dữ liệu từ \`sensor_sim.py\` và lưu vào DB
+- [ ] Tạo API \`GET /devices/{id}/history\` trả về 20 bản ghi gần nhất
+
+## 📝 Ghi chú bài học của tôi
+- 
+`,
+  },
+  {
+    id: "iot-05-hardware-esp32",
+    category: "iot",
+    title: "2.5 Phần cứng thực tế (ESP32 + Cảm biến)",
+    content: `# 2.5 Phần cứng thực tế (ESP32 + Cảm biến)
+
+> **🎯 Mục tiêu:** Thay thế script giả lập bằng mạch thật (ESP32) kết nối vào đúng hệ thống đã xây.
+
+## 📌 Các mục cần học & tự ghi chú
+- **Làm quen ESP32:** Sơ đồ chân GPIO, Digital In/Out, ADC, giao tiếp I2C
+- **Môi trường lập trình:** PlatformIO (VS Code) hoặc MicroPython
+- **Kết nối mạng:** Kết nối Wi-Fi, thư viện \`PubSubClient\` (C++) hoặc \`umqtt\` (MicroPython)
+- **Đọc cảm biến & Điều khiển:** DHT22/BME280 (nhiệt ẩm), Relay (bật/tắt đèn/quạt)
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Nạp code cho ESP32 kết nối Wi-Fi và gửi dữ liệu nhiệt độ thật lên Mosquitto Broker
+- [ ] Gửi lệnh MQTT từ máy tính để bật/tắt LED hoặc Relay trên ESP32
+
+## 📝 Ghi chú bài học của tôi
+- 
 `,
   },
 
@@ -176,115 +213,211 @@ Kết nối các container qua internal network (\`depends_on\` + \`condition: s
   {
     id: "agent-01-tool-calling",
     category: "agent",
-    title: "Bài 1: Từ RAG sang Tool Calling & Agent Loop",
-    content: `# Bài 1: Từ RAG sang Tool Calling & Agent Loop
+    title: "3.1 LLM API, Structured Output & Tool Calling",
+    content: `# 3.1 LLM API, Structured Output & Tool Calling
 
-> **Sự khác biệt cốt lõi:** RAG chỉ *truy xuất và trả lời*; **Agent** biết *suy luận, chọn công cụ (Tool), thực thi, quan sát kết quả và lặp lại* cho đến khi đạt mục tiêu.
+> **🎯 Mục tiêu:** Hiểu cơ chế giúp LLM không chỉ trả lời văn bản mà biết **gọi hàm Python thật**.
 
-## Vòng lặp ReAct (Reason + Act)
-1. **User Prompt:** "Kiểm tra nhiệt độ phòng khách, nếu > 30°C thì bật quạt."
-2. **LLM suy luận:** Cần gọi tool \`get_sensor(room="living_room")\`.
-3. **Runtime thực thi tool:** Trả về \`{"temp": 32.4}\`.
-4. **LLM suy luận tiếp:** 32.4 > 30 → gọi tool \`control_device(device="fan", state="ON")\`.
-5. **Trả lời người dùng:** Đã kiểm tra (32.4°C) và bật quạt.
+## 📌 Các mục cần học & tự ghi chú
+- **Cấu trúc hội thoại:** \`system\`, \`user\`, \`assistant\`, \`tool\` messages
+- **Structured Output:** Ép LLM trả về đúng JSON Schema (Pydantic)
+- **Tool / Function Calling:** Mô tả tên hàm, docstring, tham số JSON Schema cho LLM chọn
+- **Vòng lặp thực thi cơ bản:** Nhận \`tool_calls\` → chạy hàm Python → gửi kết quả lại cho LLM
 
-## Nguyên tắc an toàn (Guardrails)
-- Validate tham số tool bằng Pydantic.
-- Với hành động nguy hiểm (khóa cửa, tắt nguồn server), luôn yêu cầu **Human-in-the-loop** (xác nhận trước khi chạy).
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Viết 1 Agent không dùng framework (chỉ dùng SDK OpenAI/Gemini) với 2 tool: \`get_current_time()\` và \`get_sensor_data(room)\`
+- [ ] Test hỏi câu cần gọi cả 2 tool liên tiếp
+
+## 📝 Ghi chú bài học của tôi
+- 
 `,
   },
   {
-    id: "agent-02-langgraph-memory",
+    id: "agent-02-react-guardrails",
     category: "agent",
-    title: "Bài 2: State Machine, LangGraph & Memory",
-    content: `# Bài 2: State Machine, LangGraph & Memory
+    title: "3.2 Kiến trúc ReAct, Planning & Guardrails",
+    content: `# 3.2 Kiến trúc ReAct, Planning & Guardrails
 
-## Tại sao cần State Graph?
-Khi bài toán có nhiều bước rẽ nhánh (kiểm tra lỗi, retry, hỏi lại người dùng), dùng đồ thị trạng thái (StateGraph) giúp kiểm soát luồng chạy rõ ràng hơn vòng \`while True\` thuần túy:
+> **🎯 Mục tiêu:** Kiểm soát Agent suy luận nhiều bước an toàn, không lặp vô hạn hoặc thao tác sai thiết bị.
 
-- **Nodes:** Các hàm xử lý (LLM call, Tool execution, Guardrail check).
-- **Edges:** Điều kiện chuyển tiếp giữa các bước.
-- **Checkpointer (Memory):** Lưu trạng thái hội thoại vào PostgreSQL/Redis để Agent nhớ ngữ cảnh dài hạn.
+## 📌 Các mục cần học & tự ghi chú
+- **Mô hình ReAct:** Thought (Suy nghĩ) → Action (Gọi Tool) → Observation (Quan sát kết quả)
+- **Giới hạn an toàn:** \`max_iterations\`, xử lý khi tool báo lỗi (trả thông báo lỗi để Agent tự sửa)
+- **Guardrails & Human-in-the-loop:** Phân loại tool *chỉ đọc* vs *thay đổi trạng thái* (yêu cầu xác nhận trước khi bật/tắt thiết bị quan trọng)
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Bổ sung cơ chế \`max_steps = 5\` và bước hỏi xác nhận người dùng khi Agent muốn gọi tool \`turn_off_main_power()\`
+
+## 📝 Ghi chú bài học của tôi
+- 
 `,
   },
   {
-    id: "agent-03-mcp",
+    id: "agent-03-langgraph-memory",
     category: "agent",
-    title: "Bài 3: Model Context Protocol (MCP)",
-    content: `# Bài 3: Model Context Protocol (MCP)
+    title: "3.3 State Graph (LangGraph) & Memory",
+    content: `# 3.3 State Graph (LangGraph) & Memory
 
-> **MCP** là chuẩn mở giúp tách biệt **AI Client** và **Nguồn dữ liệu / Công cụ (MCP Server)**.
+> **🎯 Mục tiêu:** Tổ chức luồng Agent phức tạp bằng đồ thị trạng thái và lưu trí nhớ dài hạn.
 
-## Ứng dụng thực tế với IoT
-Bạn có thể viết 1 **IoT MCP Server** bằng Python cung cấp:
-- **Tools:** \`turn_on_light\`, \`set_ac_temp\`, \`read_sensor\`
-- **Resources:** \`iot://devices/list\`, \`iot://logs/recent\`
+## 📌 Các mục cần học & tự ghi chú
+- **StateGraph:** Định nghĩa \`State\`, \`Nodes\`, \`Edges\` và \`Conditional Edges\`
+- **Short-term Memory:** Checkpointer lưu trạng thái theo \`thread_id\` (PostgreSQL / Redis / SQLite)
+- **Long-term Memory:** Lưu sở thích người dùng & kiến thức vào Vector DB (\`pgvector\`)
 
-Khi đó, bất kỳ Agent nào hỗ trợ MCP (Claude, Antigravity, hoặc Agent tự viết) đều có thể điều khiển hệ thống IoT của bạn mà không cần viết lại code tích hợp!
-`,
-  },
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Dựng đồ thị LangGraph cho **IoT Assistant**: tự phân luồng giữa *Hỏi đáp thường* và *Kiểm tra + Điều khiển thiết bị*
+- [ ] Thử ngắt giữa chừng và resume lại hội thoại bằng \`thread_id\`
 
-  // ================= IOT =================
-  {
-    id: "iot-01-mqtt",
-    category: "iot",
-    title: "Bài 1: Giao thức MQTT & Mosquitto Broker",
-    content: `# Bài 1: Giao thức MQTT & Mosquitto Broker
-
-> **MQTT** là giao thức truyền tin siêu nhẹ (Pub/Sub) chuẩn mực cho IoT.
-
-## 1. Khái niệm cốt lõi
-- **Broker:** Trạm trung chuyển ở giữa (ví dụ: **Eclipse Mosquitto**).
-- **Topic:** Đường dẫn phân cấp, ví dụ: \`home/livingroom/temperature\`.
-- **Publish / Subscribe:** Cảm biến *publish* dữ liệu lên topic; Backend/Agent *subscribe* topic đó để nhận tin nhắn theo thời gian thực.
-- **QoS (0, 1, 2):** Mức độ đảm bảo gửi tin (QoS 1 = ít nhất 1 lần).
-- **Retained Message & LWT (Last Will):** Giữ lại trạng thái cuối cùng và báo thiết bị mất kết nối đột ngột.
-
-## 2. Chạy Mosquitto bằng Docker
-\`\`\`bash
-docker run -it -p 1883:1883 eclipse-mosquitto
-\`\`\`
+## 📝 Ghi chú bài học của tôi
+- 
 `,
   },
   {
-    id: "iot-02-simulator",
-    category: "iot",
-    title: "Bài 2: Giả lập thiết bị IoT bằng Python",
-    content: `# Bài 2: Giả lập thiết bị IoT bằng Python
+    id: "agent-04-mcp",
+    category: "agent",
+    title: "3.4 Model Context Protocol (MCP)",
+    content: `# 3.4 Model Context Protocol (MCP)
 
-Chưa cần mua mạch thật, bạn có thể giả lập hoàn chỉnh cảm biến & thiết bị chấp hành bằng \`paho-mqtt\`:
+> **🎯 Mục tiêu:** Đóng gói các công cụ IoT/Hệ thống thành chuẩn **MCP Server** dùng chung cho mọi AI Client.
 
-\`\`\`python
-import json
-import random
-import time
-import paho.mqtt.client as mqtt
+## 📌 Các mục cần học & tự ghi chú
+- **Kiến trúc MCP:** Host, Client, Server; giao tiếp \`stdio\` vs \`Streamable HTTP / SSE\`
+- **3 thành phần chính:** **Tools** (hành động), **Resources** (dữ liệu đọc), **Prompts** (mẫu gợi ý)
+- **Xây dựng với Python:** Dùng thư viện \`mcp\` (\`FastMCP\`)
 
-client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
-client.connect("localhost", 1883, 60)
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Viết \`iot_mcp_server.py\` cung cấp tool \`read_temperature\` và \`set_fan_state\` kết nối tới Mosquitto
+- [ ] Kết nối MCP Server này vào 1 MCP Client (hoặc IDE/Agent của bạn) và ra lệnh điều khiển quạt bằng ngôn ngữ tự nhiên
 
-while True:
-    payload = {
-        "device_id": "sim-esp32-01",
-        "temp": round(random.uniform(24.0, 34.0), 1),
-        "humidity": round(random.uniform(50.0, 80.0), 1),
-    }
-    client.publish("home/livingroom/telemetry", json.dumps(payload), qos=1)
-    time.sleep(3)
-\`\`\`
+## 📝 Ghi chú bài học của tôi
+- 
 `,
   },
   {
-    id: "iot-03-esp32-edge",
-    category: "iot",
-    title: "Bài 3: Phần cứng ESP32 & Kết nối End-to-End",
-    content: `# Bài 3: Phần cứng ESP32 & Kết nối End-to-End
+    id: "agent-05-eval",
+    category: "agent",
+    title: "3.5 Đánh giá Agent (Evaluation) & Chi phí",
+    content: `# 3.5 Đánh giá Agent (Evaluation) & Chi phí
 
-## Kiến trúc hoàn chỉnh: IoT → DevOps → Python → AI Agent
-1. **Edge / Hardware:** ESP32 đọc cảm biến DHT22/BME280 → gửi JSON qua Wi-Fi vào **MQTT Broker**.
-2. **Backend Python (FastAPI + Worker):** Nhận dữ liệu MQTT → validate bằng **Pydantic** → lưu vào **PostgreSQL/TimescaleDB** & cảnh báo ngưỡng.
-3. **AI Agent:** Người dùng chat *"Nhà có nóng quá không? Bật quạt giúp tôi"* → Agent gọi Tool đọc DB/MQTT → gửi lệnh \`ON\` vào topic \`home/livingroom/fan/cmd\`.
-4. **DevOps:** Toàn bộ chạy trong \`docker-compose\`, tự động test & deploy qua GitHub Actions.
+> **🎯 Mục tiêu:** Đo lường độ chính xác của Agent trước khi đưa vào chạy thực tế.
+
+## 📌 Các mục cần học & tự ghi chú
+- **Theo dõi (Tracing):** Log toàn bộ bước gọi tool, thời gian phản hồi, số lượng token
+- **Bộ test (Golden Dataset):** Tập các câu hỏi mẫu + tool kỳ vọng Agent phải gọi
+- **Chỉ số đánh giá:** Tool Selection Accuracy, Task Completion Rate, chi phí/lượt
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Tạo file 10 câu lệnh mẫu (ví dụ: *"Phòng nóng quá"*, *"Tắt hết đèn"*) và viết script chấm điểm xem Agent gọi đúng tool bao nhiêu %
+
+## 📝 Ghi chú bài học của tôi
+- 
+`,
+  },
+
+  // ================= DEVOPS =================
+  {
+    id: "devops-01-linux-network",
+    category: "devops",
+    title: "4.1 Linux cơ bản, SSH & Mạng",
+    content: `# 4.1 Linux cơ bản, SSH & Mạng
+
+> **🎯 Mục tiêu:** Tự tin thao tác trên server Ubuntu/Debian hoặc Raspberry Pi mà không phụ thuộc giao diện đồ họa.
+
+## 📌 Các mục cần học & tự ghi chú
+- **Thao tác hệ thống:** \`ls\`, \`cd\`, \`grep\`, \`find\`, \`tail -f\`, \`htop\`, \`df -h\`
+- **Quyền & Tiến trình:** \`chmod\`, \`chown\`, \`systemctl status/restart\`, \`journalctl -u\`
+- **Mạng & Bảo mật:** SSH Key, \`ss -tulnp\` (kiểm tra port), tường lửa \`ufw\`, DNS & Reverse Proxy
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Thực hành trên WSL2 Ubuntu (hoặc VPS): tạo user mới, cấu hình SSH key, kiểm tra các port đang mở bằng \`ss -tulnp\`
+
+## 📝 Ghi chú bài học của tôi
+- 
+`,
+  },
+  {
+    id: "devops-02-docker-compose",
+    category: "devops",
+    title: "4.2 Docker nâng cao & Docker Compose",
+    content: `# 4.2 Docker nâng cao & Docker Compose
+
+> **🎯 Mục tiêu:** Đóng gói toàn bộ hệ thống Python + MQTT + DB + AI Agent chạy ổn định chỉ với 1 lệnh.
+
+## 📌 Các mục cần học & tự ghi chú
+- **Dockerfile chuẩn:** Multi-stage build, \`.dockerignore\`, chạy bằng non-root user, tối ưu cache layer
+- **Docker Compose:** \`networks\`, \`volumes\`, \`env_file\`, \`healthcheck\`, \`depends_on: condition: service_healthy\`
+- **Quản lý tài nguyên:** Giới hạn RAM/CPU cho container (\`deploy.resources.limits\`)
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Viết \`docker-compose.yml\` khởi chạy cùng lúc 4 container: \`mosquitto\` + \`postgres\` + \`iot-backend\` + \`ai-agent\`
+- [ ] Thử tắt bật lại bằng \`docker compose up -d --build\` và kiểm tra dữ liệu DB vẫn còn nguyên nhờ volume
+
+## 📝 Ghi chú bài học của tôi
+- 
+`,
+  },
+  {
+    id: "devops-03-cicd",
+    category: "devops",
+    title: "4.3 CI/CD với GitHub Actions",
+    content: `# 4.3 CI/CD với GitHub Actions
+
+> **🎯 Mục tiêu:** Tự động kiểm tra code, chạy test và build Docker Image mỗi khi \`git push\`.
+
+## 📌 Các mục cần học & tự ghi chú
+- **Cấu trúc Workflow:** \`on: [push, pull_request]\`, \`jobs\`, \`runs-on\`, \`steps\`, \`uses\`
+- **CI (Tích hợp liên tục):** Tự động chạy \`ruff check\` và \`pytest\`
+- **CD (Triển khai liên tục):** Build Docker image, đẩy lên GHCR (\`ghcr.io\`), hoặc SSH vào server để \`docker compose pull && up -d\`
+- **Bảo mật:** Quản lý API Key bằng GitHub Secrets (\`\${{ secrets.API_KEY }}\`)
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Tạo file \`.github/workflows/ci.yml\` cho repo Python IoT-Agent để tự chạy \`ruff\` + \`pytest\` khi push code
+- [ ] Cấu hình job build và push Docker Image lên GitHub Container Registry (GHCR)
+
+## 📝 Ghi chú bài học của tôi
+- 
+`,
+  },
+  {
+    id: "devops-04-deploy-https",
+    category: "devops",
+    title: "4.4 Deploy Production & Reverse Proxy (HTTPS)",
+    content: `# 4.4 Deploy Production & Reverse Proxy (HTTPS)
+
+> **🎯 Mục tiêu:** Đưa hệ thống lên môi trường thật (VPS / Edge Server) an toàn với tên miền và HTTPS.
+
+## 📌 Các mục cần học & tự ghi chú
+- **Reverse Proxy:** So sánh Nginx vs **Caddy** vs Traefik (Caddy tự cấp HTTPS Let's Encrypt rất gọn)
+- **Bảo vệ dịch vụ:** Không mở port DB/MQTT thô ra ngoài nếu không cần thiết, bật TLS cho MQTT (MQTTS)
+- **Vận hành liên tục:** \`restart: unless-stopped\`, backup dữ liệu định kỳ
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Thêm service \`caddy\` hoặc \`nginx\` vào \`docker-compose.yml\` để điều hướng traffic vào FastAPI / Web UI
+
+## 📝 Ghi chú bài học của tôi
+- 
+`,
+  },
+  {
+    id: "devops-05-monitoring",
+    category: "devops",
+    title: "4.5 Monitoring, Logging & Alerting",
+    content: `# 4.5 Monitoring, Logging & Alerting
+
+> **🎯 Mục tiêu:** Biết ngay khi nào server quá tải, Agent lỗi hoặc thiết bị IoT mất kết nối.
+
+## 📌 Các mục cần học & tự ghi chú
+- **Metrics:** **Prometheus** thu thập chỉ số từ FastAPI (\`prometheus-fastapi-instrumentator\`) & cAdvisor/Node Exporter
+- **Dashboard:** Trực quan hóa bằng **Grafana** (CPU, RAM, độ trễ LLM, số tin MQTT/phút)
+- **Logs & Alert:** Xem log tập trung (Loki / Dozzle) và gửi cảnh báo về Telegram Bot khi có sự cố
+
+## 🛠️ Bài tập thực hành (Hands-on)
+- [ ] Thêm \`prometheus\` + \`grafana\` vào \`docker-compose.yml\`
+- [ ] Tạo 1 biểu đồ theo dõi số lượng request API và số tin nhắn MQTT nhận được
+
+## 📝 Ghi chú bài học của tôi
+- 
 `,
   },
 ];

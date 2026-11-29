@@ -1,7 +1,7 @@
 import { CATEGORIES, DEFAULT_NOTES } from "./data/curriculum.js";
 
-const STORAGE_KEY = "devop_iot_agent_notes_v2";
-const LEGACY_KEY = "devop_iot_agent_notes_v1";
+const STORAGE_KEY = "devop_iot_agent_notes_v3";
+const LEGACY_KEY = "devop_iot_agent_notes_v2";
 const PROGRESS_KEY = "devop_iot_agent_progress_v1";
 const THEME_KEY = "devop_iot_agent_theme_v1";
 
@@ -91,10 +91,7 @@ function normalizeNote(note) {
 
 function loadState() {
   try {
-    let saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    if (!saved) {
-      saved = JSON.parse(localStorage.getItem(LEGACY_KEY) || "null");
-    }
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (Array.isArray(saved) && saved.length > 0) {
       const savedMap = new Map(saved.map((n) => [n.id, normalizeNote(n)]));
       const merged = DEFAULT_NOTES.map((def) => savedMap.get(def.id) || normalizeNote(def));
@@ -103,7 +100,11 @@ function loadState() {
         .map(normalizeNote);
       state.notes = [...merged, ...custom];
     } else {
-      state.notes = DEFAULT_NOTES.map(normalizeNote);
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || "[]");
+      const custom = Array.isArray(legacy)
+        ? legacy.filter((n) => String(n.id).startsWith("note-")).map(normalizeNote)
+        : [];
+      state.notes = [...DEFAULT_NOTES.map(normalizeNote), ...custom];
     }
   } catch {
     state.notes = DEFAULT_NOTES.map(normalizeNote);
