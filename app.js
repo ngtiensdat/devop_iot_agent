@@ -1,6 +1,7 @@
 import { CATEGORIES, DEFAULT_NOTES } from "./data/curriculum.js";
 
-const STORAGE_KEY = "devop_iot_agent_notes_v1";
+const STORAGE_KEY = "devop_iot_agent_notes_v2";
+const LEGACY_KEY = "devop_iot_agent_notes_v1";
 const PROGRESS_KEY = "devop_iot_agent_progress_v1";
 const THEME_KEY = "devop_iot_agent_theme_v1";
 
@@ -10,11 +11,10 @@ const state = {
   activeId: null,
   search: "",
   collapsedCats: new Set(),
-  isEditing: false,
-  isNewDraft: false,
+  readOnly: false,
+  saveTimer: null,
 };
 
-// DOM elements
 const el = {
   sidebar: document.getElementById("sidebar"),
   backdrop: document.getElementById("sidebar-backdrop"),
@@ -25,52 +25,37 @@ const el = {
   navTree: document.getElementById("nav-tree"),
   progressText: document.getElementById("progress-text"),
   progressFill: document.getElementById("progress-fill"),
-  breadcrumb: document.getElementById("breadcrumb"),
+  saveStatus: document.getElementById("save-status"),
+  categorySelect: document.getElementById("note-category-select"),
   doneCheckbox: document.getElementById("lesson-done-checkbox"),
-  viewer: document.getElementById("note-viewer"),
-  editor: document.getElementById("note-editor"),
-  editorPanes: document.querySelector(".editor-panes"),
-  editTitle: document.getElementById("edit-title"),
-  editCategory: document.getElementById("edit-category"),
-  editMarkdown: document.getElementById("edit-markdown"),
-  editPreview: document.getElementById("edit-preview"),
-  btnNewNote: document.getElementById("btn-new-note"),
-  btnEditMode: document.getElementById("btn-edit-mode"),
+  btnModeToggle: document.getElementById("btn-mode-toggle"),
+  btnPrint: document.getElementById("btn-print"),
   btnDeleteNote: document.getElementById("btn-delete-note"),
-  btnSaveEdit: document.getElementById("btn-save-edit"),
-  btnCancelEdit: document.getElementById("btn-cancel-edit"),
-  btnDownloadMd: document.getElementById("btn-download-md"),
+  paperToolbar: document.getElementById("paper-toolbar"),
+  paperSheet: document.getElementById("paper-sheet"),
+  paperTitle: document.getElementById("paper-title"),
+  paperBody: document.getElementById("paper-body"),
+  btnHighlight: document.getElementById("btn-highlight"),
+  btnInsertChecklist: document.getElementById("btn-insert-checklist"),
+  btnInsertCode: document.getElementById("btn-insert-code"),
+  btnInsertImage: document.getElementById("btn-insert-image"),
+  btnInsertLink: document.getElementById("btn-insert-link"),
+  imageFileInput: document.getElementById("image-file-input"),
+  btnNewNote: document.getElementById("btn-new-note"),
   btnExport: document.getElementById("btn-export"),
   btnImport: document.getElementById("btn-import"),
   importFile: document.getElementById("import-file"),
   btnPrev: document.getElementById("btn-prev"),
   btnNext: document.getElementById("btn-next"),
-  lessonFooter: document.getElementById("lesson-footer"),
   toast: document.getElementById("toast"),
 };
 
-function configureMarked() {
-  if (window.marked) {
-    window.marked.setOptions({
-      breaks: true,
-      gfm: true,
-    });
-  }
-}
-
-function renderMarkdown(mdText) {
+function mdToHtml(mdText) {
   if (!window.marked) {
-    return `<pre>${escapeHtml(mdText)}</pre>`;
+    return `<p>${escapeHtml(mdText).replace(/\n/g, "<br>")}</p>`;
   }
-  const html = window.marked.parse(mdText || "");
-  const wrapper = document.createElement("div");
-  wrapper.innerHTML = html;
-  if (window.hljs) {
-    wrapper.querySelectorAll("pre code").forEach((block) => {
-      window.hljs.highlightElement(block);
-    });
-  }
-  return wrapper.innerHTML;
+  window.marked.setOptions({ breaks: true, gfm: true });
+  return window.marked.parse(mdText || "");
 }
 
 function escapeHtml(str) {
@@ -80,6 +65,12 @@ function escapeHtml(str) {
     .replaceAll(">", "&gt;");
 }
 
+function stripHtml(html) {
+  const div = document.createElement("div");
+  div.innerHTML = html || "";
+  return div.textContent || "";
+}
+
 function showToast(msg) {
   el.toast.textContent = msg;
   el.toast.classList.add("show");
@@ -87,20 +78,35 @@ function showToast(msg) {
   showToast._t = setTimeout(() => el.toast.classList.remove("show"), 2400);
 }
 
+function normalizeNote(note) {
+  if (note.format === "html") return { ...note };
+  return {
+    id: note.id,
+    category: note.category,
+    title: note.title,
+    format: "html",
+    content: mdToHtml(note.content || ""),
+  };
+}
+
 function loadState() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    let saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (!saved) {
+      saved = JSON.parse(localStorage.getItem(LEGACY_KEY) || "null");
+    }
     if (Array.isArray(saved) && saved.length > 0) {
-      // Merge any newly added default notes that aren't in saved yet
-      const savedMap = new Map(saved.map((n) => [n.id, n]));
-      const merged = DEFAULT_NOTES.map((def) => savedMap.get(def.id) || { ...def });
-      const customNotes = saved.filter((n) => !DEFAULT_NOTES.some((d) => d.id === n.id));
-      state.notes = [...merged, ...customNotes];
+      const savedMap = new Map(saved.map((n) => [n.id, normalizeNote(n)]));
+      const merged = DEFAULT_NOTES.map((def) => savedMap.get(def.id) || normalizeNote(def));
+      const custom = saved
+        .filter((n) => !DEFAULT_NOTES.some((d) => d.id === n.id))
+        .map(normalizeNote);
+      state.notes = [...merged, ...custom];
     } else {
-      state.notes = DEFAULT_NOTES.map((n) => ({ ...n }));
+      state.notes = DEFAULT_NOTES.map(normalizeNote);
     }
   } catch {
-    state.notes = DEFAULT_NOTES.map((n) => ({ ...n }));
+    state.notes = DEFAULT_NOTES.map(normalizeNote);
   }
 
   try {
@@ -115,8 +121,29 @@ function loadState() {
   state.activeId = initial ? initial.id : null;
 }
 
-function saveNotes() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.notes));
+function persistNotes() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.notes));
+    el.saveStatus.textContent = "Đã lưu";
+  } catch (err) {
+    el.saveStatus.textContent = "Lỗi lưu (dung lượng đầy)";
+    showToast("Bộ nhớ trình duyệt gần đầy! Hãy bấm 'Xuất' để sao lưu.");
+  }
+}
+
+function scheduleSave() {
+  el.saveStatus.textContent = "Đang lưu...";
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(() => {
+    const note = state.notes.find((n) => n.id === state.activeId);
+    if (!note) return;
+    note.title = el.paperTitle.value.trim() || "Trang ghi chú mới";
+    note.category = el.categorySelect.value;
+    note.format = "html";
+    note.content = el.paperBody.innerHTML;
+    persistNotes();
+    renderSidebar();
+  }, 350);
 }
 
 function saveProgress() {
@@ -156,7 +183,7 @@ function renderSidebar() {
       if (!q) return true;
       return (
         n.title.toLowerCase().includes(q) ||
-        n.content.toLowerCase().includes(q)
+        stripHtml(n.content).toLowerCase().includes(q)
       );
     });
 
@@ -174,11 +201,8 @@ function renderSidebar() {
       group.classList.contains("collapsed") ? "▸" : "▾"
     }</span>`;
     header.addEventListener("click", () => {
-      if (state.collapsedCats.has(cat.id)) {
-        state.collapsedCats.delete(cat.id);
-      } else {
-        state.collapsedCats.add(cat.id);
-      }
+      if (state.collapsedCats.has(cat.id)) state.collapsedCats.delete(cat.id);
+      else state.collapsedCats.add(cat.id);
       renderSidebar();
     });
 
@@ -194,7 +218,7 @@ function renderSidebar() {
       btn.innerHTML = `
         <span class="nav-item-title">${escapeHtml(note.title)}</span>
         <span class="nav-badges">
-          ${isCustom ? '<span title="Ghi chú tự tạo">📝</span>' : ""}
+          ${isCustom ? '<span title="Trang tự tạo">📝</span>' : ""}
           ${isDone ? '<span title="Đã học xong">✅</span>' : ""}
         </span>
       `;
@@ -222,9 +246,6 @@ function updateProgressUI() {
 }
 
 function selectNote(id) {
-  if (state.isEditing) {
-    exitEditMode();
-  }
   state.activeId = id;
   window.location.hash = id;
   renderActiveNote();
@@ -233,21 +254,23 @@ function selectNote(id) {
 
 function renderActiveNote() {
   const note = state.notes.find((n) => n.id === state.activeId);
-  if (!note) {
-    el.viewer.innerHTML = "<p>Chưa có ghi chú nào. Nhấn <strong>+ Ghi chú</strong> để tạo mới.</p>";
-    return;
-  }
+  if (!note) return;
 
-  const cat = CATEGORIES.find((c) => c.id === note.category);
-  el.breadcrumb.textContent = `${cat ? cat.label : note.category}  /  ${note.title}`;
+  el.categorySelect.value = note.category;
+  el.paperTitle.value = note.title;
+  el.paperBody.innerHTML = note.content || "";
   el.doneCheckbox.checked = state.completedIds.has(note.id);
 
   const isCustom = !DEFAULT_NOTES.some((d) => d.id === note.id);
   el.btnDeleteNote.classList.toggle("hidden", !isCustom);
+  el.saveStatus.textContent = "Đã lưu";
 
-  el.viewer.innerHTML = renderMarkdown(note.content);
+  if (window.hljs) {
+    el.paperBody.querySelectorAll("pre code").forEach((block) => {
+      window.hljs.highlightElement(block);
+    });
+  }
 
-  // Prev / Next buttons
   const ordered = getOrderedNotes();
   const idx = ordered.findIndex((n) => n.id === note.id);
   el.btnPrev.disabled = idx <= 0;
@@ -256,99 +279,111 @@ function renderActiveNote() {
   el.btnNext.onclick = () => idx < ordered.length - 1 && selectNote(ordered[idx + 1].id);
 }
 
-function enterEditMode(isNew = false) {
-  state.isEditing = true;
-  state.isNewDraft = isNew;
-
-  if (isNew) {
-    const activeNote = state.notes.find((n) => n.id === state.activeId);
-    el.editTitle.value = "";
-    el.editCategory.value = activeNote ? activeNote.category : "python";
-    el.editMarkdown.value = "# Tiêu đề bài giảng\n\n## 1. Ý chính\n- \n\n## 2. Ví dụ code\n```python\n\n```\n";
-  } else {
-    const note = state.notes.find((n) => n.id === state.activeId);
-    if (!note) return;
-    el.editTitle.value = note.title;
-    el.editCategory.value = note.category;
-    el.editMarkdown.value = note.content;
-  }
-
-  el.editPreview.innerHTML = renderMarkdown(el.editMarkdown.value);
-  el.viewer.classList.add("hidden");
-  el.lessonFooter.classList.add("hidden");
-  el.editor.classList.remove("hidden");
-  el.editorPanes.setAttribute("data-mobile-tab", "write");
-  setMobileEditorTab("write");
-  el.editTitle.focus();
-}
-
-function exitEditMode() {
-  state.isEditing = false;
-  state.isNewDraft = false;
-  el.editor.classList.add("hidden");
-  el.viewer.classList.remove("hidden");
-  el.lessonFooter.classList.remove("hidden");
-}
-
-function saveCurrentEdit() {
-  const title = el.editTitle.value.trim() || "Ghi chú không tiêu đề";
-  const category = el.editCategory.value;
-  const content = el.editMarkdown.value;
-
-  if (state.isNewDraft) {
-    const id = `note-${Date.now()}`;
-    state.notes.push({ id, category, title, content });
-    state.activeId = id;
-    window.location.hash = id;
-    showToast("Đã tạo ghi chú mới!");
-  } else {
-    const note = state.notes.find((n) => n.id === state.activeId);
-    if (note) {
-      note.title = title;
-      note.category = category;
-      note.content = content;
-      showToast("Đã lưu thay đổi!");
-    }
-  }
-
-  saveNotes();
-  exitEditMode();
-  renderActiveNote();
-  renderSidebar();
+function createNewPage() {
+  const id = `note-${Date.now()}`;
+  const active = state.notes.find((n) => n.id === state.activeId);
+  const newNote = {
+    id,
+    category: active ? active.category : "python",
+    title: "Trang ghi chú mới",
+    format: "html",
+    content: "<p></p>",
+  };
+  state.notes.push(newNote);
+  persistNotes();
+  selectNote(id);
+  closeMobileDrawer();
+  if (state.readOnly) toggleReadOnly(false);
+  el.paperTitle.focus();
+  el.paperTitle.select();
+  showToast("Đã tạo trang giấy mới!");
 }
 
 function deleteCurrentNote() {
   const note = state.notes.find((n) => n.id === state.activeId);
   if (!note) return;
-  if (!confirm(`Xóa ghi chú "${note.title}"?`)) return;
+  if (!confirm(`Xóa trang "${note.title}"?`)) return;
 
   state.notes = state.notes.filter((n) => n.id !== note.id);
   state.completedIds.delete(note.id);
-  saveNotes();
+  persistNotes();
   saveProgress();
 
   const next = state.notes[0];
-  state.activeId = next ? next.id : null;
-  renderActiveNote();
-  renderSidebar();
-  showToast("Đã xóa ghi chú.");
+  if (next) selectNote(next.id);
+  showToast("Đã xóa trang ghi chú.");
 }
 
-function downloadFile(filename, content, mime = "text/plain;charset=utf-8") {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+function toggleReadOnly(forceVal) {
+  state.readOnly = typeof forceVal === "boolean" ? forceVal : !state.readOnly;
+  el.paperTitle.readOnly = state.readOnly;
+  el.paperBody.contentEditable = state.readOnly ? "false" : "true";
+  el.paperToolbar.classList.toggle("hidden", state.readOnly);
+  el.btnModeToggle.textContent = state.readOnly ? "✏️ Chế độ viết" : "👁️ Chế độ đọc";
 }
 
-function setMobileEditorTab(tab) {
-  el.editorPanes.setAttribute("data-mobile-tab", tab);
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tab === tab);
+function execCmd(cmd, val = null) {
+  el.paperBody.focus();
+  document.execCommand(cmd, false, val);
+  scheduleSave();
+}
+
+function insertHtmlAtCursor(html) {
+  el.paperBody.focus();
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount > 0 && el.paperBody.contains(sel.anchorNode)) {
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    const frag = range.createContextualFragment(html);
+    const lastNode = frag.lastChild;
+    range.insertNode(frag);
+    if (lastNode) {
+      range.setStartAfter(lastNode);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  } else {
+    el.paperBody.insertAdjacentHTML("beforeend", html);
+  }
+  scheduleSave();
+}
+
+function compressImageToDataUrl(file, maxWidth = 1200, quality = 0.85) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/webp", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   });
+}
+
+async function handleImageFiles(files) {
+  for (const file of files) {
+    if (!file.type.startsWith("image/")) continue;
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      insertHtmlAtCursor(`<p><img src="${dataUrl}" alt="Hình minh họa" /></p><p><br></p>`);
+      showToast("Đã chèn ảnh vào trang!");
+    } catch {
+      showToast("Không thể đọc file ảnh.");
+    }
+  }
 }
 
 function openMobileDrawer() {
@@ -361,6 +396,16 @@ function closeMobileDrawer() {
   el.backdrop.classList.remove("open");
 }
 
+function downloadFile(filename, content, mime = "application/json") {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function bindEvents() {
   el.menuToggle.addEventListener("click", () => {
     if (el.sidebar.classList.contains("open")) closeMobileDrawer();
@@ -369,13 +414,26 @@ function bindEvents() {
   el.backdrop.addEventListener("click", closeMobileDrawer);
 
   el.themeToggle.addEventListener("click", () => {
-    const cur = document.documentElement.getAttribute("data-theme") || "dark";
+    const cur = document.documentElement.getAttribute("data-theme") || "light";
     applyTheme(cur === "dark" ? "light" : "dark");
   });
 
   el.searchInput.addEventListener("input", (e) => {
     state.search = e.target.value;
     renderSidebar();
+  });
+
+  el.categorySelect.addEventListener("change", scheduleSave);
+  el.paperTitle.addEventListener("input", scheduleSave);
+  el.paperBody.addEventListener("input", scheduleSave);
+
+  // Sync checkbox clicks inside paper body
+  el.paperBody.addEventListener("change", (e) => {
+    if (e.target.matches('input[type="checkbox"]')) {
+      if (e.target.checked) e.target.setAttribute("checked", "checked");
+      else e.target.removeAttribute("checked");
+      scheduleSave();
+    }
   });
 
   el.doneCheckbox.addEventListener("change", (e) => {
@@ -386,39 +444,89 @@ function bindEvents() {
     renderSidebar();
   });
 
-  el.btnEditMode.addEventListener("click", () => enterEditMode(false));
-  el.btnNewNote.addEventListener("click", () => {
-    closeMobileDrawer();
-    enterEditMode(true);
-  });
-  el.btnCancelEdit.addEventListener("click", exitEditMode);
-  el.btnSaveEdit.addEventListener("click", saveCurrentEdit);
+  el.btnModeToggle.addEventListener("click", () => toggleReadOnly());
+  el.btnPrint.addEventListener("click", () => window.print());
+  el.btnNewNote.addEventListener("click", createNewPage);
   el.btnDeleteNote.addEventListener("click", deleteCurrentNote);
 
-  el.editMarkdown.addEventListener("input", () => {
-    el.editPreview.innerHTML = renderMarkdown(el.editMarkdown.value);
+  // Formatting toolbar buttons
+  el.paperToolbar.querySelectorAll(".tb-btn[data-cmd]").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
+    btn.addEventListener("click", () => {
+      execCmd(btn.dataset.cmd, btn.dataset.val || null);
+    });
   });
 
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => setMobileEditorTab(btn.dataset.tab));
+  el.btnHighlight.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnHighlight.addEventListener("click", () => {
+    execCmd("hiliteColor", "#fef08a");
   });
 
-  el.btnDownloadMd.addEventListener("click", () => {
-    const slug = (el.editTitle.value.trim() || "note")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    downloadFile(`${slug || "note"}.md`, el.editMarkdown.value, "text/markdown;charset=utf-8");
+  el.btnInsertChecklist.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnInsertChecklist.addEventListener("click", () => {
+    insertHtmlAtCursor(`<div class="checklist-item"><input type="checkbox" /><span>Việc cần làm...</span></div>`);
   });
 
+  el.btnInsertCode.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnInsertCode.addEventListener("click", () => {
+    insertHtmlAtCursor(`<pre><code># Viết code tại đây\n</code></pre><p><br></p>`);
+  });
+
+  el.btnInsertLink.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnInsertLink.addEventListener("click", () => {
+    const url = prompt("Nhập đường dẫn (URL):", "https://");
+    if (url) execCmd("createLink", url);
+  });
+
+  // Image insertion: button, paste, drag-drop
+  el.btnInsertImage.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnInsertImage.addEventListener("click", () => el.imageFileInput.click());
+  el.imageFileInput.addEventListener("change", async (e) => {
+    if (e.target.files?.length) {
+      await handleImageFiles([...e.target.files]);
+      e.target.value = "";
+    }
+  });
+
+  el.paperBody.addEventListener("paste", async (e) => {
+    const items = [...(e.clipboardData?.items || [])];
+    const imageFiles = items
+      .filter((it) => it.type.startsWith("image/"))
+      .map((it) => it.getAsFile())
+      .filter(Boolean);
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      await handleImageFiles(imageFiles);
+    }
+  });
+
+  el.paperSheet.addEventListener("dragover", (e) => {
+    if (state.readOnly) return;
+    e.preventDefault();
+    el.paperSheet.classList.add("drag-over");
+  });
+  el.paperSheet.addEventListener("dragleave", () => {
+    el.paperSheet.classList.remove("drag-over");
+  });
+  el.paperSheet.addEventListener("drop", async (e) => {
+    el.paperSheet.classList.remove("drag-over");
+    if (state.readOnly) return;
+    const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith("image/"));
+    if (files.length > 0) {
+      e.preventDefault();
+      await handleImageFiles(files);
+    }
+  });
+
+  // Export / Import JSON
   el.btnExport.addEventListener("click", () => {
     const payload = {
       exportedAt: new Date().toISOString(),
       notes: state.notes,
       completedIds: [...state.completedIds],
     };
-    downloadFile("study-notes-backup.json", JSON.stringify(payload, null, 2), "application/json");
-    showToast("Đã xuất file backup JSON!");
+    downloadFile("study-notes-backup.json", JSON.stringify(payload, null, 2));
+    showToast("Đã xuất toàn bộ ghi chú & ảnh (.json)!");
   });
 
   el.btnImport.addEventListener("click", () => el.importFile.click());
@@ -428,16 +536,15 @@ function bindEvents() {
     try {
       const data = JSON.parse(await file.text());
       if (Array.isArray(data.notes)) {
-        state.notes = data.notes;
-        saveNotes();
+        state.notes = data.notes.map(normalizeNote);
+        persistNotes();
       }
       if (Array.isArray(data.completedIds)) {
         state.completedIds = new Set(data.completedIds);
         saveProgress();
       }
-      state.activeId = state.notes[0]?.id || null;
-      renderActiveNote();
-      renderSidebar();
+      const first = state.notes[0];
+      if (first) selectNote(first.id);
       showToast("Đã nhập ghi chú thành công!");
     } catch {
       showToast("File JSON không hợp lệ.");
@@ -447,8 +554,7 @@ function bindEvents() {
 }
 
 // Init
-configureMarked();
-applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+applyTheme(localStorage.getItem(THEME_KEY) || "light");
 loadState();
 bindEvents();
 renderActiveNote();
