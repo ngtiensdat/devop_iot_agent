@@ -5,6 +5,7 @@ const LEGACY_KEY = "devop_iot_agent_notes_v3";
 const PROGRESS_KEY = "devop_iot_agent_progress_v1";
 const THEME_KEY = "devop_iot_agent_theme_v2";
 const SYNC_CFG_KEY = "devop_iot_agent_sync_v1";
+const GEMINI_KEY_STORAGE = "devop_iot_agent_gemini_key_v1";
 const LOCAL_UPDATED_KEY = "devop_iot_agent_updated_v1";
 const GIST_FILENAME = "devop_iot_agent_notes.json";
 
@@ -61,6 +62,20 @@ const el = {
   btnSyncSave: document.getElementById("btn-sync-save"),
   btnSyncPull: document.getElementById("btn-sync-pull"),
   btnSyncDisconnect: document.getElementById("btn-sync-disconnect"),
+  btnOpenDraw: document.getElementById("btn-open-draw"),
+  drawModalBackdrop: document.getElementById("draw-modal-backdrop"),
+  btnCloseDraw: document.getElementById("btn-close-draw"),
+  drawCanvas: document.getElementById("draw-canvas"),
+  drawToolPen: document.getElementById("draw-tool-pen"),
+  drawToolEraser: document.getElementById("draw-tool-eraser"),
+  drawColor: document.getElementById("draw-color"),
+  drawSize: document.getElementById("draw-size"),
+  drawUndo: document.getElementById("draw-undo"),
+  drawClear: document.getElementById("draw-clear"),
+  drawAiHint: document.getElementById("draw-ai-hint"),
+  geminiKeyInput: document.getElementById("gemini-key-input"),
+  btnInsertRawDraw: document.getElementById("btn-insert-raw-draw"),
+  btnAiBeautify: document.getElementById("btn-ai-beautify"),
 };
 
 function mdToHtml(mdText) {
@@ -363,6 +378,151 @@ function scheduleCloudSync() {
     state.syncTimer = null;
     pushToGist(false);
   }, 1200);
+}
+
+// ==================== DRAWING CANVAS & AI DIAGRAM ====================
+const drawState = {
+  ctx: null,
+  drawing: false,
+  tool: "pen",
+  history: [],
+  savedRange: null,
+};
+
+function initDrawCanvas() {
+  const canvas = el.drawCanvas;
+  const wrap = canvas.parentElement;
+  const rect = wrap.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(220, Math.floor(rect.height * dpr));
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, rect.width, rect.height);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  drawState.ctx = ctx;
+  drawState.history = [canvas.toDataURL("image/png")];
+}
+
+function getCanvasPoint(e) {
+  const rect = el.drawCanvas.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+function setDrawTool(tool) {
+  drawState.tool = tool;
+  el.drawToolPen.classList.toggle("active", tool === "pen");
+  el.drawToolEraser.classList.toggle("active", tool === "eraser");
+}
+
+function restoreRangeAndInsertImage(dataUrl, alt = "Sơ đồ") {
+  el.paperBody.focus();
+  if (drawState.savedRange) {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(drawState.savedRange);
+  }
+  insertHtmlAtCursor(`<p><img src="${dataUrl}" alt="${escapeHtml(alt)}" /></p><p><br></p>`);
+  el.drawModalBackdrop.classList.add("hidden");
+}
+
+function svgToPngDataUrl(svgString) {
+  return new Promise((resolve, reject) => {
+    const cleanSvg = svgString
+      .replace(/^```(?:svg|xml)?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+    const match = cleanSvg.match(/<svg[\s\S]*<\/svg>/i);
+    if (!match) return reject(new Error("AI không trả về SVG hợp lệ."));
+    const svgBlob = new Blob([match[0]], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      const scale = 2;
+      const w = Math.max(img.width || 800, 600);
+      const h = Math.max(img.height || 450, 350);
+      const canvas = document.createElement("canvas");
+      canvas.width = w * scale;
+      canvas.height = h * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/webp", 0.92));
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(url);
+      reject(err);
+    };
+    img.src = url;
+  });
+}
+
+async function beautifyDrawingWithAI() {
+  const apiKey = el.geminiKeyInput.value.trim();
+  if (!apiKey) {
+    showToast("Nhập Gemini API Key (miễn phí tại aistudio.google.com) để dùng AI!");
+    el.geminiKeyInput.focus();
+    return;
+  }
+  localStorage.setItem(GEMINI_KEY_STORAGE, apiKey);
+
+  const rawPng = el.drawCanvas.toDataURL("image/png");
+  const base64Data = rawPng.split(",")[1];
+  const hint = el.drawAiHint.value.trim();
+
+  const prompt = [
+    "You are an expert technical diagram designer.",
+    "Look at this hand-drawn sketch and redraw it into a super clean, well-aligned, publication-grade SVG diagram.",
+    hint ? `User hint/context: "${hint}".` : "",
+    "Requirements:",
+    "- Output ONLY raw <svg>...</svg> code (no markdown fences, no explanation).",
+    "- Use a crisp white background (#ffffff), clean rounded rectangles (#f5fbf7 fill, #18e667 or #0d1f14 stroke), clear directional arrows with <marker> arrowheads, and readable sans-serif labels (#0d1f14).",
+    "- Set explicit viewBox (e.g. viewBox='0 0 900 500') and width='900' height='500' so everything fits with generous padding and zero overlapping text.",
+  ].join("\n");
+
+  const origLabel = el.btnAiBeautify.textContent;
+  el.btnAiBeautify.disabled = true;
+  el.btnAiBeautify.textContent = "⏳ AI đang vẽ lại...";
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: "image/png", data: base64Data } },
+              ],
+            },
+          ],
+        }),
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Gemini API ${res.status}: ${errText.slice(0, 120)}`);
+    }
+    const json = await res.json();
+    const svgText = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const pngDataUrl = await svgToPngDataUrl(svgText);
+    restoreRangeAndInsertImage(pngDataUrl, hint || "Sơ đồ AI");
+    showToast("✨ AI đã vẽ lại sơ đồ và chèn vào trang!");
+  } catch (err) {
+    console.error(err);
+    showToast("Lỗi AI: kiểm tra lại Gemini API Key hoặc thử lại.");
+  } finally {
+    el.btnAiBeautify.disabled = false;
+    el.btnAiBeautify.textContent = origLabel;
+  }
 }
 
 function applyTheme(theme) {
@@ -830,6 +990,77 @@ function bindEvents() {
       pushToGist(false, true);
     }
   });
+
+  // Drawing & AI Diagram events
+  el.btnOpenDraw.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnOpenDraw.addEventListener("click", () => {
+    const sel = window.getSelection();
+    drawState.savedRange =
+      sel && sel.rangeCount > 0 && el.paperBody.contains(sel.anchorNode)
+        ? sel.getRangeAt(0).cloneRange()
+        : null;
+    el.geminiKeyInput.value = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
+    el.drawModalBackdrop.classList.remove("hidden");
+    requestAnimationFrame(() => initDrawCanvas());
+  });
+  el.btnCloseDraw.addEventListener("click", () => el.drawModalBackdrop.classList.add("hidden"));
+  el.drawModalBackdrop.addEventListener("click", (e) => {
+    if (e.target === el.drawModalBackdrop) el.drawModalBackdrop.classList.add("hidden");
+  });
+
+  el.drawToolPen.addEventListener("click", () => setDrawTool("pen"));
+  el.drawToolEraser.addEventListener("click", () => setDrawTool("eraser"));
+
+  el.drawCanvas.addEventListener("pointerdown", (e) => {
+    if (!drawState.ctx) return;
+    drawState.drawing = true;
+    el.drawCanvas.setPointerCapture(e.pointerId);
+    const pt = getCanvasPoint(e);
+    drawState.ctx.beginPath();
+    drawState.ctx.moveTo(pt.x, pt.y);
+  });
+
+  el.drawCanvas.addEventListener("pointermove", (e) => {
+    if (!drawState.drawing || !drawState.ctx) return;
+    const pt = getCanvasPoint(e);
+    const size = Number(el.drawSize.value || 4);
+    drawState.ctx.strokeStyle = drawState.tool === "eraser" ? "#ffffff" : el.drawColor.value;
+    drawState.ctx.lineWidth = drawState.tool === "eraser" ? size * 4 : size;
+    drawState.ctx.lineTo(pt.x, pt.y);
+    drawState.ctx.stroke();
+  });
+
+  const endStroke = () => {
+    if (!drawState.drawing) return;
+    drawState.drawing = false;
+    drawState.history.push(el.drawCanvas.toDataURL("image/png"));
+    if (drawState.history.length > 25) drawState.history.shift();
+  };
+  el.drawCanvas.addEventListener("pointerup", endStroke);
+  el.drawCanvas.addEventListener("pointercancel", endStroke);
+
+  el.drawUndo.addEventListener("click", () => {
+    if (drawState.history.length <= 1) return;
+    drawState.history.pop();
+    const prevUrl = drawState.history[drawState.history.length - 1];
+    const img = new Image();
+    img.onload = () => {
+      const rect = el.drawCanvas.getBoundingClientRect();
+      drawState.ctx.clearRect(0, 0, rect.width, rect.height);
+      drawState.ctx.drawImage(img, 0, 0, rect.width, rect.height);
+    };
+    img.src = prevUrl;
+  });
+
+  el.drawClear.addEventListener("click", () => initDrawCanvas());
+
+  el.btnInsertRawDraw.addEventListener("click", () => {
+    const dataUrl = el.drawCanvas.toDataURL("image/webp", 0.9);
+    restoreRangeAndInsertImage(dataUrl, "Bản vẽ tay");
+    showToast("Đã chèn nét vẽ tay vào trang!");
+  });
+
+  el.btnAiBeautify.addEventListener("click", beautifyDrawingWithAI);
 }
 
 // Init

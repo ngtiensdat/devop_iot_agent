@@ -128,6 +128,9 @@
           <button class="tb-btn tb-btn-accent" id="btn-insert-image" title="Chèn ảnh (hoặc dán Ctrl+V / kéo thả vào giấy)">
             🖼️ Chèn ảnh
           </button>
+          <button class="tb-btn tb-btn-accent" id="btn-open-draw" title="Vẽ sơ đồ tay và nhờ AI căn chỉnh đẹp">
+            ✏️ Vẽ sơ đồ
+          </button>
           <button class="tb-btn" id="btn-insert-link" title="Chèn liên kết">🔗</button>
           <input type="file" id="image-file-input" accept="image/*" multiple hidden />
         </div>
@@ -189,6 +192,51 @@
             ☁️ Lưu & Đồng bộ ngay
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drawing & AI Diagram Modal -->
+  <div class="modal-backdrop hidden" id="draw-modal-backdrop">
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="draw-modal-title">
+      <div class="modal-header">
+        <h3 id="draw-modal-title">✏️ Bảng vẽ sơ đồ & AI Căn chỉnh</h3>
+        <button class="icon-btn" id="btn-close-draw" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="draw-toolbar">
+        <div class="draw-tools-group">
+          <button class="tb-btn active" id="draw-tool-pen" title="Bút vẽ">🖊️ Bút</button>
+          <button class="tb-btn" id="draw-tool-eraser" title="Tẩy">🧽 Tẩy</button>
+          <input type="color" id="draw-color" value="#0d1f14" title="Màu nét vẽ" class="draw-color-picker" />
+          <select id="draw-size" class="input-select" title="Độ dày nét">
+            <option value="2">Mảnh</option>
+            <option value="4" selected>Vừa</option>
+            <option value="8">Đậm</option>
+          </select>
+        </div>
+        <div class="draw-tools-group">
+          <button class="tb-btn" id="draw-undo" title="Hoàn tác nét vừa vẽ">↩️ Undo</button>
+          <button class="tb-btn" id="draw-clear" title="Xóa toàn bộ bảng vẽ">🗑️ Xóa</button>
+        </div>
+      </div>
+
+      <div class="draw-canvas-wrap">
+        <canvas id="draw-canvas"></canvas>
+      </div>
+
+      <div class="draw-ai-bar">
+        <input type="text" id="draw-ai-hint" class="form-input" placeholder="Gợi ý thêm cho AI (tùy chọn, VD: Sơ đồ ESP32 -> MQTT -> FastAPI)..." />
+        <input type="password" id="gemini-key-input" class="form-input draw-key-input" placeholder="Gemini API Key (AIza...)" title="Lưu trên trình duyệt để AI đọc & vẽ lại sơ đồ" />
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-outline btn-sm" id="btn-insert-raw-draw">
+          📥 Chèn nét vẽ tay
+        </button>
+        <button class="btn btn-primary btn-sm" id="btn-ai-beautify">
+          ✨ AI Vẽ lại chuẩn đẹp
+        </button>
       </div>
     </div>
   </div>
