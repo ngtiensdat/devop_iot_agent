@@ -22,7 +22,7 @@ export const DEFAULT_NOTES = [
 - Ở **Python**, bạn chỉ cần viết \`temp = 30\` (không cần \`const/let/int\`, không cần \`;\`, không cần \`{}\` mà dùng thụt lề + dấu \`:\`).
 
 ## 📖 PHẦN 1: LÝ THUYẾT CHI TIẾT
-- **Biến & Kiểu dữ liệu cơ bản:** \`int\` (số nguyên), \`float\` (số thực), \`str\` (chuỗi), \`bool\` (\`True\`/\`False\` viết hoa chữ đầu), \`None\` (tương đương \`null\`/`undefined`).
+- **Biến & Kiểu dữ liệu cơ bản:** \`int\` (số nguyên), \`float\` (số thực), \`str\` (chuỗi), \`bool\` (\`True\`/\`False\` viết hoa chữ đầu), \`None\` (tương đương \`null\`/\`undefined\`).
 - **Nhập / Xuất & Chuỗi:** \`print()\`, \`input()\`, \`f-string\` (\`f"Giá trị: {x}"\` — giống template literal \`\${x}\` trong JS/TS).
 - **Toán tử:** Chia thường \`/\` (ra float), chia lấy nguyên \`//\`, chia lấy dư \`%\`, lũy thừa \`**\`; logic dùng chữ \`and\`, \`or\`, \`not\` (thay cho \`&&\`, \`||\`, \`!\`).
 - **Rẽ nhánh & Vòng lặp:** \`if / elif / else\`; \`for i in range(5):\`, \`for item in items:\`; \`while\`, \`break\`, \`continue\`.
@@ -235,7 +235,7 @@ export const DEFAULT_NOTES = [
 - **Ý nghĩa:** Thiết bị không cần biết IP của Backend hay AI Agent; tất cả chỉ cần nói chuyện qua **Topic** trên Broker.
 
 ## 🔄 LIÊN HỆ VỚI FOOD AI & PMH
-- MQTT Broker (**Mosquitto**) hoạt động **cực kỳ giống Apache Kafka** bạn đã dùng trong **PMH** (`spring-kafka`) và **Redis Pub/Sub** trong **FOOD AI** (`@socket.io/redis-adapter`)!
+- MQTT Broker (**Mosquitto**) hoạt động **cực kỳ giống Apache Kafka** bạn đã dùng trong **PMH** (\`spring-kafka\`) và **Redis Pub/Sub** trong **FOOD AI** (\`@socket.io/redis-adapter\`)!
   - Kafka *Topic / Producer / Consumer* ↔ MQTT *Topic / Publisher / Subscriber*.
 
 ## 📖 PHẦN 1: LÝ THUYẾT CHI TIẾT

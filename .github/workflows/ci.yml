@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Check JavaScript syntax
+      - name: Check ES modules syntax
         run: |
+          node -e "import('./data/curriculum.js').then(m => { if (!m.DEFAULT_NOTES.length) process.exit(1); console.log('OK', m.DEFAULT_NOTES.length); })"
           node --check app.js
-          node --check data/curriculum.js
