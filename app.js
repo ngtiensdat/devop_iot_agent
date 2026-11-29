@@ -792,6 +792,7 @@ function renderActiveNote() {
       window.hljs.highlightElement(block);
     });
   }
+  hydrateCodeCards(el.paperBody);
 
   const ordered = getOrderedNotes();
   const idx = ordered.findIndex((n) => n.id === note.id);
@@ -840,6 +841,9 @@ function toggleReadOnly(forceVal) {
   state.readOnly = typeof forceVal === "boolean" ? forceVal : !state.readOnly;
   el.paperTitle.readOnly = state.readOnly;
   el.paperBody.contentEditable = state.readOnly ? "false" : "true";
+  el.paperBody.querySelectorAll(".code-card-code").forEach((c) => {
+    c.contentEditable = state.readOnly ? "false" : "true";
+  });
   el.paperToolbar.classList.toggle("hidden", state.readOnly);
   el.btnModeToggle.textContent = state.readOnly ? "✏️ Chế độ viết" : "👁️ Chế độ đọc";
 }
@@ -1000,7 +1004,21 @@ function bindEvents() {
 
   el.btnInsertCode.addEventListener("mousedown", (e) => e.preventDefault());
   el.btnInsertCode.addEventListener("click", () => {
-    insertHtmlAtCursor(`<pre><code># Viết code tại đây\n</code></pre><p><br></p>`);
+    const sel = window.getSelection();
+    const selectedText =
+      sel && sel.rangeCount > 0 && el.paperBody.contains(sel.anchorNode)
+        ? sel.toString()
+        : "";
+    const initialCode = selectedText.trim() ? selectedText : "# Viết code tại đây\n";
+    const cardHtml = buildCodeCardHtml(initialCode, "python");
+    insertHtmlAtCursor(cardHtml + "<p><br></p>");
+    hydrateCodeCards(el.paperBody);
+    const cards = el.paperBody.querySelectorAll(".code-card-code");
+    const lastCode = cards[cards.length - 1];
+    if (lastCode) {
+      highlightCodeEl(lastCode, "python", false);
+      lastCode.focus();
+    }
   });
 
   el.btnInsertLink.addEventListener("mousedown", (e) => e.preventDefault());
@@ -1254,6 +1272,168 @@ function bindEvents() {
 
   // Column Resizers (Desktop)
   initColumnResizers();
+}
+
+// ==================== IDE CODE CARDS (LIVE HIGHLIGHT + INDENT) ====================
+const CODE_LANGS = ["python", "bash", "yaml", "json", "javascript", "sql", "cpp"];
+
+function buildCodeCardHtml(codeText = "", lang = "python") {
+  const options = CODE_LANGS.map(
+    (l) => `<option value="${l}"${l === lang ? " selected" : ""}>${l}</option>`
+  ).join("");
+  return `
+    <div class="code-card" contenteditable="false" data-lang="${lang}">
+      <div class="code-card-header">
+        <select class="code-lang-select" title="Chọn ngôn ngữ">${options}</select>
+        <div class="code-card-actions">
+          <button type="button" class="code-card-btn code-copy-btn">📋 Copy</button>
+          <button type="button" class="code-card-btn code-del-btn" title="Xóa khối code">✕</button>
+        </div>
+      </div>
+      <pre class="code-card-pre"><code class="code-card-code language-${lang}" contenteditable="true" spellcheck="false">${escapeHtml(codeText)}</code></pre>
+    </div>
+  `.trim();
+}
+
+function getCaretOffset(elRoot) {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return 0;
+  const range = sel.getRangeAt(0);
+  if (!elRoot.contains(range.startContainer)) return 0;
+  const preRange = range.cloneRange();
+  preRange.selectNodeContents(elRoot);
+  preRange.setEnd(range.startContainer, range.startOffset);
+  return preRange.toString().length;
+}
+
+function setCaretOffset(elRoot, offset) {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const walker = document.createTreeWalker(elRoot, NodeFilter.SHOW_TEXT, null);
+  let remaining = offset;
+  let node;
+  while ((node = walker.nextNode())) {
+    const len = node.nodeValue.length;
+    if (remaining <= len) {
+      const range = document.createRange();
+      range.setStart(node, remaining);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return;
+    }
+    remaining -= len;
+  }
+  const range = document.createRange();
+  range.selectNodeContents(elRoot);
+  range.collapse(false);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function highlightCodeEl(codeEl, lang, preserveCaret = true) {
+  if (!window.hljs || !codeEl) return;
+  const isFocused = document.activeElement === codeEl;
+  const offset = preserveCaret && isFocused ? getCaretOffset(codeEl) : null;
+  const raw = codeEl.textContent || "";
+  try {
+    const res = window.hljs.highlight(raw, { language: lang || "python", ignoreIllegals: true });
+    codeEl.innerHTML = res.value;
+  } catch {
+    codeEl.textContent = raw;
+  }
+  if (offset !== null) {
+    setCaretOffset(codeEl, offset);
+  }
+}
+
+function hydrateCodeCards(container) {
+  if (!container) return;
+  container.querySelectorAll(".code-card").forEach((card) => {
+    if (card.dataset.hydrated === "1") return;
+    card.dataset.hydrated = "1";
+
+    const select = card.querySelector(".code-lang-select");
+    const codeEl = card.querySelector(".code-card-code");
+    const copyBtn = card.querySelector(".code-copy-btn");
+    const delBtn = card.querySelector(".code-del-btn");
+    if (!codeEl || !select) return;
+
+    const getLang = () => card.dataset.lang || select.value || "python";
+    select.value = getLang();
+    highlightCodeEl(codeEl, getLang(), false);
+
+    let hlTimer = null;
+    codeEl.addEventListener("input", () => {
+      scheduleSave();
+      clearTimeout(hlTimer);
+      hlTimer = setTimeout(() => {
+        highlightCodeEl(codeEl, getLang(), true);
+      }, 220);
+    });
+
+    codeEl.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const off = getCaretOffset(codeEl);
+        const text = codeEl.textContent || "";
+        codeEl.textContent = text.slice(0, off) + "    " + text.slice(off);
+        highlightCodeEl(codeEl, getLang(), false);
+        setCaretOffset(codeEl, off + 4);
+        scheduleSave();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        const off = getCaretOffset(codeEl);
+        const text = codeEl.textContent || "";
+        const before = text.slice(0, off);
+        const lastLine = before.split("\n").pop() || "";
+        const baseIndent = (lastLine.match(/^(\s*)/) || ["", ""])[1];
+        const extra = /[:{]\s*$/.test(lastLine) ? "    " : "";
+        const insertStr = "\n" + baseIndent + extra;
+        codeEl.textContent = before + insertStr + text.slice(off);
+        highlightCodeEl(codeEl, getLang(), false);
+        setCaretOffset(codeEl, off + insertStr.length);
+        scheduleSave();
+      }
+    });
+
+    codeEl.addEventListener("paste", (e) => {
+      e.preventDefault();
+      const plain = e.clipboardData?.getData("text/plain") || "";
+      const off = getCaretOffset(codeEl);
+      const text = codeEl.textContent || "";
+      codeEl.textContent = text.slice(0, off) + plain + text.slice(off);
+      highlightCodeEl(codeEl, getLang(), false);
+      setCaretOffset(codeEl, off + plain.length);
+      scheduleSave();
+    });
+
+    select.addEventListener("change", () => {
+      const lang = select.value;
+      card.dataset.lang = lang;
+      select.querySelectorAll("option").forEach((opt) => {
+        if (opt.value === lang) opt.setAttribute("selected", "selected");
+        else opt.removeAttribute("selected");
+      });
+      codeEl.className = `code-card-code language-${lang}`;
+      highlightCodeEl(codeEl, lang, false);
+      scheduleSave();
+    });
+
+    copyBtn?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(codeEl.textContent || "");
+        showToast("Đã copy đoạn code!");
+      } catch {
+        showToast("Không thể copy tự động.");
+      }
+    });
+
+    delBtn?.addEventListener("click", () => {
+      card.remove();
+      scheduleSave();
+    });
+  });
 }
 
 function loadLayoutPrefs() {

@@ -728,6 +728,100 @@ html, body {
   padding: 0;
 }
 
+/* Antigravity-style IDE Code Card inside Paper */
+.code-card {
+  margin: 14px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #26303d;
+  background: #0d1117;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.code-card:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(24, 230, 103, 0.2);
+}
+
+.code-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #161b22;
+  border-bottom: 1px solid #26303d;
+  user-select: none;
+}
+
+.code-lang-select {
+  background: #0d1117;
+  color: #22ff77;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.76rem;
+  font-family: "JetBrains Mono", monospace;
+  outline: none;
+  cursor: pointer;
+}
+
+.code-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.code-card-btn {
+  background: transparent;
+  color: #8b949e;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.code-card-btn:hover {
+  background: #21262d;
+  color: #f0f6fc;
+}
+
+.code-card-pre {
+  margin: 0 !important;
+  padding: 14px 16px !important;
+  background: #0d1117 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  color: #e6edf3;
+  overflow-x: auto;
+  tab-size: 4;
+}
+
+.code-card-code {
+  display: block;
+  outline: none;
+  min-height: 2.2em;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.87rem;
+  line-height: 1.6;
+  white-space: pre;
+  color: #e6edf3;
+}
+
+/* GitHub Dark Syntax Colors inside Code Card */
+.code-card-code .hljs-keyword,
+.code-card-code .hljs-selector-tag,
+.code-card-code .hljs-built_in { color: #ff7b72; }
+.code-card-code .hljs-string,
+.code-card-code .hljs-attr { color: #a5d6ff; }
+.code-card-code .hljs-number,
+.code-card-code .hljs-literal { color: #79c0ff; }
+.code-card-code .hljs-title,
+.code-card-code .hljs-function { color: #d2a8ff; }
+.code-card-code .hljs-comment { color: #8b949e; font-style: italic; }
+.code-card-code .hljs-params,
+.code-card-code .hljs-variable { color: #ffa657; }
+
 .markdown-body img {
   display: block;
   max-width: 100%;
