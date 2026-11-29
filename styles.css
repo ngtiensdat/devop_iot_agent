@@ -1,9 +1,9 @@
 :root {
-  --bg: #f5fbf7;
+  --bg: #ffffff;
   --paper: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-hover: #e9fced;
-  --border: #d4ecdc;
+  --bg-hover: #ecfdf3;
+  --border: #d9efe2;
   --text: #0d1f14;
   --text-muted: #52705e;
   --accent: #18e667;
