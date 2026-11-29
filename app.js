@@ -62,6 +62,13 @@ const el = {
   pageGuides: document.getElementById("page-guides"),
   btnInsertChecklist: document.getElementById("btn-insert-checklist"),
   btnInsertCode: document.getElementById("btn-insert-code"),
+  btnInsertTable: document.getElementById("btn-insert-table"),
+  tableTools: document.getElementById("table-tools"),
+  btnTblAddRow: document.getElementById("btn-tbl-add-row"),
+  btnTblAddCol: document.getElementById("btn-tbl-add-col"),
+  btnTblDelRow: document.getElementById("btn-tbl-del-row"),
+  btnTblDelCol: document.getElementById("btn-tbl-del-col"),
+  btnTblDel: document.getElementById("btn-tbl-del"),
   btnInsertImage: document.getElementById("btn-insert-image"),
   btnInsertLink: document.getElementById("btn-insert-link"),
   imageFileInput: document.getElementById("image-file-input"),
@@ -1208,6 +1215,117 @@ function bindEvents() {
   el.btnInsertLink.addEventListener("click", () => {
     const url = prompt("Nhập đường dẫn (URL):", "https://");
     if (url) execCmd("createLink", url);
+  });
+
+  // Table insertion & contextual row/col controls
+  const getActiveTableCell = () => {
+    const sel = window.getSelection();
+    if (!sel || !sel.anchorNode) return null;
+    const node = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+    const cell = node?.closest("td, th");
+    return cell && el.paperBody.contains(cell) ? cell : null;
+  };
+
+  const updateTableToolsVisibility = () => {
+    const cell = getActiveTableCell();
+    el.tableTools?.classList.toggle("hidden", !cell);
+  };
+
+  document.addEventListener("selectionchange", updateTableToolsVisibility);
+
+  el.btnInsertTable?.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnInsertTable?.addEventListener("click", () => {
+    const tableHtml = `
+      <table class="note-table">
+        <thead>
+          <tr><th>Cột 1</th><th>Cột 2</th><th>Cột 3</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><br></td><td><br></td><td><br></td></tr>
+          <tr><td><br></td><td><br></td><td><br></td></tr>
+        </tbody>
+      </table><p><br></p>
+    `.trim();
+    insertHtmlAtCursor(tableHtml);
+    updatePageMetrics();
+    showToast("Đã chèn bảng 3×3!");
+  });
+
+  [el.btnTblAddRow, el.btnTblAddCol, el.btnTblDelRow, el.btnTblDelCol, el.btnTblDel].forEach((b) => {
+    b?.addEventListener("mousedown", (e) => e.preventDefault());
+  });
+
+  el.btnTblAddRow?.addEventListener("click", () => {
+    const cell = getActiveTableCell();
+    const row = cell?.closest("tr");
+    if (!row) return;
+    const colCount = row.children.length;
+    const newRow = document.createElement("tr");
+    for (let i = 0; i < colCount; i++) {
+      const td = document.createElement("td");
+      td.innerHTML = "<br>";
+      newRow.appendChild(td);
+    }
+    row.after(newRow);
+    scheduleSave();
+    updatePageMetrics();
+  });
+
+  el.btnTblAddCol?.addEventListener("click", () => {
+    const cell = getActiveTableCell();
+    const table = cell?.closest("table");
+    if (!cell || !table) return;
+    const colIdx = cell.cellIndex;
+    table.querySelectorAll("tr").forEach((tr, rIdx) => {
+      const isHeader = rIdx === 0 && tr.parentElement?.tagName === "THEAD";
+      const newCell = document.createElement(isHeader ? "th" : "td");
+      newCell.innerHTML = isHeader ? `Cột ${tr.children.length + 1}` : "<br>";
+      const ref = tr.children[colIdx];
+      if (ref) ref.after(newCell);
+      else tr.appendChild(newCell);
+    });
+    scheduleSave();
+    updatePageMetrics();
+  });
+
+  el.btnTblDelRow?.addEventListener("click", () => {
+    const cell = getActiveTableCell();
+    const row = cell?.closest("tr");
+    const table = cell?.closest("table");
+    if (!row || !table) return;
+    if (table.querySelectorAll("tr").length <= 1) {
+      table.remove();
+    } else {
+      row.remove();
+    }
+    updateTableToolsVisibility();
+    scheduleSave();
+    updatePageMetrics();
+  });
+
+  el.btnTblDelCol?.addEventListener("click", () => {
+    const cell = getActiveTableCell();
+    const table = cell?.closest("table");
+    if (!cell || !table) return;
+    const colIdx = cell.cellIndex;
+    if (cell.closest("tr").children.length <= 1) {
+      table.remove();
+    } else {
+      table.querySelectorAll("tr").forEach((tr) => tr.children[colIdx]?.remove());
+    }
+    updateTableToolsVisibility();
+    scheduleSave();
+    updatePageMetrics();
+  });
+
+  el.btnTblDel?.addEventListener("click", () => {
+    const cell = getActiveTableCell();
+    const table = cell?.closest("table");
+    if (!table) return;
+    table.remove();
+    updateTableToolsVisibility();
+    scheduleSave();
+    updatePageMetrics();
   });
 
   // Image insertion: button, paste, drag-drop

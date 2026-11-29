@@ -1006,6 +1006,35 @@ html, body {
   color: var(--accent-ink);
 }
 
+.markdown-body table.note-table,
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0;
+  font-size: 0.92rem;
+}
+
+.markdown-body table th,
+.markdown-body table td {
+  border: 1px solid var(--border);
+  padding: 8px 11px;
+  text-align: left;
+  min-width: 70px;
+  vertical-align: top;
+}
+
+.markdown-body table th {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.table-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
 .checklist-item {
   display: flex;
   align-items: flex-start;

@@ -162,6 +162,7 @@
               <button class="tb-btn" id="btn-insert-checklist" title="Chèn ô kiểm tra (Checklist)">☑</button>
               <button class="tb-btn" data-cmd="formatBlock" data-val="BLOCKQUOTE" title="Trích dẫn / Ghi chú nổi bật">❝</button>
               <button class="tb-btn" id="btn-insert-code" title="Chèn khối Code">&lt;/&gt;</button>
+              <button class="tb-btn" id="btn-insert-table" title="Chèn bảng (Table)">📊 Bảng</button>
               <button class="tb-btn" data-cmd="insertHorizontalRule" title="Đường kẻ ngang">―</button>
               <button class="tb-btn" id="btn-page-break" title="Ngắt sang trang mới (Ctrl+Enter)">📄 Ngắt trang</button>
               <button class="tb-btn" id="btn-trim-blanks" title="Xóa các dòng trống thừa">🧹 Gọn dòng</button>
@@ -173,6 +174,14 @@
                 ✏️ Vẽ sơ đồ
               </button>
               <button class="tb-btn" id="btn-insert-link" title="Chèn liên kết">🔗</button>
+              <span class="table-tools hidden" id="table-tools">
+                <span class="tb-sep"></span>
+                <button class="tb-btn" id="btn-tbl-add-row" title="Thêm 1 dòng bên dưới">+ Dòng</button>
+                <button class="tb-btn" id="btn-tbl-add-col" title="Thêm 1 cột bên phải">+ Cột</button>
+                <button class="tb-btn" id="btn-tbl-del-row" title="Xóa dòng hiện tại">- Dòng</button>
+                <button class="tb-btn" id="btn-tbl-del-col" title="Xóa cột hiện tại">- Cột</button>
+                <button class="tb-btn" id="btn-tbl-del" title="Xóa toàn bộ bảng">🗑️ Bảng</button>
+              </span>
               <input type="file" id="image-file-input" accept="image/*" multiple hidden />
             </div>
 
