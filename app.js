@@ -1279,7 +1279,21 @@ function bindEvents() {
 }
 
 // ==================== IDE CODE CARDS (LIVE HIGHLIGHT + INDENT) ====================
-const CODE_LANGS = ["python", "bash", "yaml", "json", "javascript", "sql", "cpp"];
+const CODE_LANGS = [
+  "python",
+  "c",
+  "cpp",
+  "java",
+  "typescript",
+  "javascript",
+  "bash",
+  "yaml",
+  "json",
+  "sql",
+  "html",
+  "css",
+  "dockerfile",
+];
 
 function buildCodeCardHtml(codeText = "", lang = "python") {
   const options = CODE_LANGS.map(
@@ -1364,8 +1378,12 @@ function hydrateCodeCards(container) {
     if (!codeEl || !select) return;
 
     const getLang = () => card.dataset.lang || select.value || "python";
-    select.value = getLang();
-    highlightCodeEl(codeEl, getLang(), false);
+    const curLang = getLang();
+    select.innerHTML = CODE_LANGS.map(
+      (l) => `<option value="${l}"${l === curLang ? " selected" : ""}>${l}</option>`
+    ).join("");
+    select.value = curLang;
+    highlightCodeEl(codeEl, curLang, false);
 
     let hlTimer = null;
     codeEl.addEventListener("input", () => {
