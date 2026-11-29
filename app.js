@@ -44,6 +44,7 @@ const el = {
   guideBody: document.getElementById("guide-body"),
   tabPaneGuide: document.getElementById("tab-pane-guide"),
   tabPaneNote: document.getElementById("tab-pane-note"),
+  notePane: document.getElementById("note-pane"),
   resizerSidebar: document.getElementById("resizer-sidebar"),
   resizerSplit: document.getElementById("resizer-split"),
   btnToggleSidebar: document.getElementById("btn-toggle-sidebar"),
@@ -1044,6 +1045,7 @@ function bindEvents() {
     updatePageMetrics();
   });
   document.getElementById("main-content")?.addEventListener("scroll", updateCurrentScrollPage);
+  el.notePane?.addEventListener("scroll", updateCurrentScrollPage);
 
   // Word-like shortcuts: Ctrl+Z (Undo), Ctrl+Y / Ctrl+Shift+Z (Redo), Ctrl+Enter (Page Break), Tab / Shift+Tab
   el.paperBody.addEventListener("keydown", (e) => {
