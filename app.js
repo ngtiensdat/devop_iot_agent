@@ -209,6 +209,16 @@ function persistNotes(fromCloud = false) {
   }
 }
 
+function getCleanPaperHtml() {
+  const clone = el.paperBody.cloneNode(true);
+  clone.querySelectorAll("[data-auto-page-pad]").forEach((node) => {
+    node.removeAttribute("data-auto-page-pad");
+    node.style.marginTop = "";
+    if (!node.getAttribute("style")) node.removeAttribute("style");
+  });
+  return clone.innerHTML;
+}
+
 function flushLocalSave() {
   if (!state.saveTimer) return;
   clearTimeout(state.saveTimer);
@@ -218,7 +228,7 @@ function flushLocalSave() {
   note.title = el.paperTitle.value.trim() || "Trang ghi chú mới";
   note.category = el.categorySelect.value;
   note.format = "html";
-  note.content = el.paperBody.innerHTML;
+  note.content = getCleanPaperHtml();
   persistNotes();
   renderSidebar();
 }
@@ -233,7 +243,7 @@ function scheduleSave() {
     note.title = el.paperTitle.value.trim() || "Trang ghi chú mới";
     note.category = el.categorySelect.value;
     note.format = "html";
-    note.content = el.paperBody.innerHTML;
+    note.content = getCleanPaperHtml();
     recordDocSnapshot(note.content);
     persistNotes();
     renderSidebar();
@@ -282,6 +292,7 @@ function restoreDocHtml(html) {
   const sel = window.getSelection();
   sel.removeAllRanges();
   sel.addRange(range);
+  requestAnimationFrame(updatePageMetrics);
 }
 
 function undoDoc() {
@@ -1661,8 +1672,11 @@ function initColumnResizers() {
   });
 }
 
-// ==================== A4 PAGINATION & PAGE BREAKS ====================
+// ==================== A4 PAGINATION & WORD-STYLE REFLOW ====================
 const A4_HEIGHT_PX = 1123;
+const A4_GAP_PX = 36;
+const A4_MARGIN_BOTTOM = 48;
+const A4_MARGIN_TOP = 44;
 
 function insertPageBreak() {
   insertHtmlAtCursor(
@@ -1671,22 +1685,88 @@ function insertPageBreak() {
   updatePageMetrics();
 }
 
+function getPaginationBlocks(root) {
+  const blocks = [];
+  for (const child of root.children) {
+    if (child.tagName === "UL" || child.tagName === "OL") {
+      for (const li of child.children) blocks.push(li);
+    } else {
+      blocks.push(child);
+    }
+  }
+  return blocks;
+}
+
 function updatePageMetrics() {
   if (!el.paperSheet || !el.pageGuides || !el.pageCounter) return;
-  const totalHeight = el.paperSheet.scrollHeight;
-  const manualBreaks = el.paperBody.querySelectorAll(".page-break").length;
-  const heightPages = Math.max(1, Math.ceil(totalHeight / A4_HEIGHT_PX));
-  const totalPages = Math.max(heightPages, manualBreaks + 1);
 
-  el.pageGuides.innerHTML = "";
-  for (let p = 2; p <= heightPages; p++) {
-    const line = document.createElement("div");
-    line.className = "page-guide-line";
-    line.style.top = `${(p - 1) * A4_HEIGHT_PX}px`;
-    line.innerHTML = `<span class="page-guide-badge">Trang ${p} / ${totalPages}</span>`;
-    el.pageGuides.appendChild(line);
+  // 1. Reset previous auto page-push margins so text flows back up when deleted
+  el.paperBody.querySelectorAll("[data-auto-page-pad]").forEach((node) => {
+    node.removeAttribute("data-auto-page-pad");
+    node.style.marginTop = "";
+  });
+
+  const sheetRect = el.paperSheet.getBoundingClientRect();
+  const blocks = getPaginationBlocks(el.paperBody);
+  let currentPage = 1;
+  let forceBreak = false;
+
+  const pageBottom = (p) => p * A4_HEIGHT_PX + (p - 1) * A4_GAP_PX - A4_MARGIN_BOTTOM;
+  const nextPageTop = (p) => p * (A4_HEIGHT_PX + A4_GAP_PX) + A4_MARGIN_TOP;
+
+  for (const block of blocks) {
+    if (block.classList.contains("page-break")) {
+      forceBreak = true;
+      continue;
+    }
+
+    const rect = block.getBoundingClientRect();
+    let top = rect.top - sheetRect.top;
+    const height = rect.height;
+
+    if (forceBreak) {
+      const targetTop = nextPageTop(currentPage);
+      if (top < targetTop) {
+        block.dataset.autoPagePad = "1";
+        block.style.marginTop = `${Math.ceil(targetTop - top)}px`;
+      }
+      currentPage++;
+      forceBreak = false;
+      continue;
+    }
+
+    // If block crosses the bottom margin of currentPage, push it cleanly to next page
+    if (top + height > pageBottom(currentPage) && height < A4_HEIGHT_PX - 120) {
+      while (top + height > pageBottom(currentPage) && currentPage < 50) {
+        const targetTop = nextPageTop(currentPage);
+        const curMargin = parseFloat(block.style.marginTop || "0") || 0;
+        const delta = Math.ceil(targetTop - top);
+        if (delta > 0) {
+          block.dataset.autoPagePad = "1";
+          block.style.marginTop = `${curMargin + delta}px`;
+          top += delta;
+        }
+        currentPage++;
+      }
+    }
   }
-  el.paperSheet.dataset.totalPages = String(totalPages);
+
+  // Ensure totalPages covers any tall content at the very end
+  const finalBottom = el.paperBody.getBoundingClientRect().bottom - sheetRect.top + A4_MARGIN_BOTTOM;
+  while (finalBottom > currentPage * A4_HEIGHT_PX + (currentPage - 1) * A4_GAP_PX && currentPage < 50) {
+    currentPage++;
+  }
+
+  el.paperSheet.style.minHeight = `${currentPage * A4_HEIGHT_PX + (currentPage - 1) * A4_GAP_PX}px`;
+  el.pageGuides.innerHTML = "";
+  for (let p = 1; p < currentPage; p++) {
+    const gap = document.createElement("div");
+    gap.className = "page-guide-gap";
+    gap.style.top = `${p * A4_HEIGHT_PX + (p - 1) * A4_GAP_PX}px`;
+    gap.innerHTML = `<span class="page-guide-badge">Trang ${p + 1} / ${currentPage}</span>`;
+    el.pageGuides.appendChild(gap);
+  }
+  el.paperSheet.dataset.totalPages = String(currentPage);
   updateCurrentScrollPage();
 }
 
@@ -1695,7 +1775,10 @@ function updateCurrentScrollPage() {
   const totalPages = Number(el.paperSheet.dataset.totalPages || 1);
   const rect = el.paperSheet.getBoundingClientRect();
   const scrolledIntoSheet = Math.max(0, 120 - rect.top);
-  const currentPage = Math.min(totalPages, Math.max(1, Math.floor(scrolledIntoSheet / A4_HEIGHT_PX) + 1));
+  const currentPage = Math.min(
+    totalPages,
+    Math.max(1, Math.floor(scrolledIntoSheet / (A4_HEIGHT_PX + A4_GAP_PX)) + 1)
+  );
   el.pageCounter.textContent = `Trang ${currentPage} / ${totalPages}`;
 }
 
