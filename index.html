@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DevOps · IoT · AI Agent · Python — Study Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css" id="hljs-theme" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn mobile-only" id="menu-toggle" aria-label="Mở menu mục lục">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <div class="brand">
+          <span class="brand-badge">📓</span>
+          <span class="brand-title">Study Notes</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-sm" id="btn-new-note" title="Tạo ghi chú mới">
+          <span>+ Ghi chú</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" id="btn-export" title="Xuất ghi chú (.json / .md)">
+          <span>Xuất</span>
+        </button>
+        <button class="icon-btn" id="theme-toggle" aria-label="Đổi giao diện Sáng/Tối" title="Đổi giao diện">
+          🌙
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Backdrop for mobile drawer -->
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+      <!-- Sidebar Navigation -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-search">
+          <input type="search" id="search-input" placeholder="Tìm bài giảng, từ khóa..." autocomplete="off" />
+        </div>
+
+        <div class="progress-card">
+          <div class="progress-header">
+            <span>Tiến độ học tập</span>
+            <span id="progress-text">0 / 0</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <nav class="nav-tree" id="nav-tree" aria-label="Danh mục bài học"></nav>
+
+        <div class="sidebar-footer">
+          <button class="btn btn-outline btn-sm full-width" id="btn-import">
+            Nhập ghi chú (.json)
+          </button>
+          <input type="file" id="import-file" accept=".json" hidden />
+        </div>
+      </aside>
+
+      <!-- Main Reading & Note-Taking Area -->
+      <main class="main-content" id="main-content">
+        <div class="content-header" id="content-header">
+          <div class="breadcrumb" id="breadcrumb"></div>
+          <div class="note-controls">
+            <label class="done-toggle" title="Đánh dấu đã học xong">
+              <input type="checkbox" id="lesson-done-checkbox" />
+              <span>Đã học xong</span>
+            </label>
+            <button class="btn btn-primary btn-sm" id="btn-edit-mode">✏️ Sửa / Ghi chú</button>
+            <button class="btn btn-danger btn-sm hidden" id="btn-delete-note">🗑️ Xóa</button>
+          </div>
+        </div>
+
+        <!-- View Mode -->
+        <article class="markdown-body" id="note-viewer"></article>
+
+        <!-- Edit Mode (Split on Desktop, Tabbed/Stacked on Mobile) -->
+        <section class="editor-container hidden" id="note-editor">
+          <div class="editor-meta">
+            <input type="text" id="edit-title" class="input-title" placeholder="Tiêu đề bài giảng / ghi chú..." />
+            <div class="editor-meta-row">
+              <select id="edit-category" class="input-select">
+                <option value="python">🐍 Python</option>
+                <option value="devops">⚙️ DevOps</option>
+                <option value="agent">🤖 AI Agent</option>
+                <option value="iot">📡 IoT</option>
+              </select>
+              <div class="editor-tabs mobile-only">
+                <button class="tab-btn active" data-tab="write">Viết</button>
+                <button class="tab-btn" data-tab="preview">Xem trước</button>
+              </div>
+              <div class="editor-save-actions">
+                <button class="btn btn-ghost btn-sm" id="btn-cancel-edit">Hủy</button>
+                <button class="btn btn-ghost btn-sm" id="btn-download-md" title="Tải về file .md để lưu vào Git">⬇️ .md</button>
+                <button class="btn btn-primary btn-sm" id="btn-save-edit">💾 Lưu</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="editor-panes">
+            <textarea id="edit-markdown" class="markdown-input" placeholder="Viết bài giảng bằng Markdown tại đây...&#10;&#10;# Tiêu đề&#10;- Ý chính 1&#10;```python&#10;print('Hello!')&#10;```"></textarea>
+            <div id="edit-preview" class="markdown-body preview-pane"></div>
+          </div>
+        </section>
+
+        <!-- Prev / Next Navigation -->
+        <footer class="lesson-footer" id="lesson-footer">
+          <button class="btn btn-outline" id="btn-prev">← Bài trước</button>
+          <button class="btn btn-outline" id="btn-next">Bài tiếp theo →</button>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked@14.1.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/lib/common.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
