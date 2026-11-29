@@ -53,6 +53,8 @@ const el = {
   paperTitle: document.getElementById("paper-title"),
   paperBody: document.getElementById("paper-body"),
   btnHighlight: document.getElementById("btn-highlight"),
+  btnUndoDoc: document.getElementById("btn-undo-doc"),
+  btnRedoDoc: document.getElementById("btn-redo-doc"),
   btnInsertChecklist: document.getElementById("btn-insert-checklist"),
   btnInsertCode: document.getElementById("btn-insert-code"),
   btnInsertImage: document.getElementById("btn-insert-image"),
@@ -229,9 +231,76 @@ function scheduleSave() {
     note.category = el.categorySelect.value;
     note.format = "html";
     note.content = el.paperBody.innerHTML;
+    recordDocSnapshot(note.content);
     persistNotes();
     renderSidebar();
   }, 200);
+}
+
+// ==================== WORD-LIKE UNDO / REDO HISTORY ====================
+const docHistory = {
+  undo: [],
+  redo: [],
+  last: "",
+  restoring: false,
+};
+
+function resetDocHistory(html) {
+  docHistory.undo = [html || ""];
+  docHistory.redo = [];
+  docHistory.last = html || "";
+}
+
+function recordDocSnapshot(html) {
+  if (docHistory.restoring) return;
+  if (html === docHistory.last) return;
+  docHistory.undo.push(docHistory.last);
+  if (docHistory.undo.length > 60) docHistory.undo.shift();
+  docHistory.redo = [];
+  docHistory.last = html;
+}
+
+function restoreDocHtml(html) {
+  docHistory.restoring = true;
+  el.paperBody.innerHTML = html;
+  hydrateCodeCards(el.paperBody);
+  docHistory.last = html;
+  const note = state.notes.find((n) => n.id === state.activeId);
+  if (note) {
+    note.content = html;
+    persistNotes();
+  }
+  docHistory.restoring = false;
+  // Place caret at end of paperBody
+  el.paperBody.focus();
+  const range = document.createRange();
+  range.selectNodeContents(el.paperBody);
+  range.collapse(false);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function undoDoc() {
+  if (docHistory.undo.length <= 1) {
+    showToast("Không còn bước nào để hoàn tác.");
+    return;
+  }
+  const current = el.paperBody.innerHTML;
+  const prev = docHistory.undo.pop();
+  docHistory.redo.push(current);
+  restoreDocHtml(prev);
+}
+
+function redoDoc() {
+  if (docHistory.redo.length === 0) {
+    showToast("Không còn bước nào để làm lại.");
+    return;
+  }
+  const current = el.paperBody.innerHTML;
+  const next = docHistory.redo.pop();
+  docHistory.undo.push(current);
+  restoreDocHtml(next);
 }
 
 function saveProgress(fromCloud = false) {
@@ -770,6 +839,7 @@ function renderActiveNote() {
   el.categorySelect.value = note.category;
   el.paperTitle.value = note.title;
   el.paperBody.innerHTML = note.content || "";
+  resetDocHistory(el.paperBody.innerHTML);
   el.doneCheckbox.checked = state.completedIds.has(note.id);
 
   // Render Left Guide Pane
@@ -955,6 +1025,38 @@ function bindEvents() {
   el.categorySelect.addEventListener("change", scheduleSave);
   el.paperTitle.addEventListener("input", scheduleSave);
   el.paperBody.addEventListener("input", scheduleSave);
+
+  // Word-like shortcuts: Ctrl+Z (Undo), Ctrl+Y / Ctrl+Shift+Z (Redo), Tab / Shift+Tab
+  el.paperBody.addEventListener("keydown", (e) => {
+    const isMod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    if (isMod && !e.shiftKey && key === "z") {
+      e.preventDefault();
+      undoDoc();
+      return;
+    }
+    if (isMod && (key === "y" || (e.shiftKey && key === "z"))) {
+      e.preventDefault();
+      redoDoc();
+      return;
+    }
+    if (e.key === "Tab" && !e.target.closest(".code-card")) {
+      e.preventDefault();
+      if (e.shiftKey) {
+        execCmd("outdent");
+      } else {
+        const sel = window.getSelection();
+        const inList = sel?.anchorNode && (sel.anchorNode.parentElement?.closest("li"));
+        if (inList) execCmd("indent");
+        else insertHtmlAtCursor("&nbsp;&nbsp;&nbsp;&nbsp;");
+      }
+    }
+  });
+
+  el.btnUndoDoc.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnUndoDoc.addEventListener("click", undoDoc);
+  el.btnRedoDoc.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnRedoDoc.addEventListener("click", redoDoc);
 
   // Sync checkbox clicks inside paper body
   el.paperBody.addEventListener("change", (e) => {

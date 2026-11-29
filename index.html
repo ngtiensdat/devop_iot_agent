@@ -138,6 +138,9 @@
           <section class="note-pane" id="note-pane" aria-label="Tờ giấy ghi chú của tôi">
             <!-- Sticky Rich-Text Formatting Toolbar -->
             <div class="paper-toolbar" id="paper-toolbar" role="toolbar" aria-label="Công cụ soạn thảo">
+              <button class="tb-btn" id="btn-undo-doc" title="Hoàn tác (Ctrl+Z)">↩️</button>
+              <button class="tb-btn" id="btn-redo-doc" title="Làm lại (Ctrl+Y)">↪️</button>
+              <span class="tb-sep"></span>
               <button class="tb-btn" data-cmd="formatBlock" data-val="H1" title="Tiêu đề lớn (H1)">H1</button>
               <button class="tb-btn" data-cmd="formatBlock" data-val="H2" title="Tiêu đề mục (H2)">H2</button>
               <button class="tb-btn" data-cmd="formatBlock" data-val="H3" title="Tiêu đề nhỏ (H3)">H3</button>
@@ -148,6 +151,11 @@
               <button class="tb-btn" data-cmd="underline" title="Gạch chân (Ctrl+U)"><u>U</u></button>
               <button class="tb-btn" data-cmd="strikeThrough" title="Gạch ngang"><s>S</s></button>
               <button class="tb-btn" id="btn-highlight" title="Tô vàng chữ">🖍️</button>
+              <button class="tb-btn" data-cmd="removeFormat" title="Xóa định dạng chữ">Tx</button>
+              <span class="tb-sep"></span>
+              <button class="tb-btn" data-cmd="justifyLeft" title="Căn trái">⫷</button>
+              <button class="tb-btn" data-cmd="justifyCenter" title="Căn giữa">⫶</button>
+              <button class="tb-btn" data-cmd="justifyRight" title="Căn phải">⫸</button>
               <span class="tb-sep"></span>
               <button class="tb-btn" data-cmd="insertUnorderedList" title="Danh sách chấm">• List</button>
               <button class="tb-btn" data-cmd="insertOrderedList" title="Danh sách số">1. List</button>
