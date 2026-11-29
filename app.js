@@ -149,10 +149,25 @@ function persistNotes(fromCloud = false) {
   }
 }
 
+function flushLocalSave() {
+  if (!state.saveTimer) return;
+  clearTimeout(state.saveTimer);
+  state.saveTimer = null;
+  const note = state.notes.find((n) => n.id === state.activeId);
+  if (!note) return;
+  note.title = el.paperTitle.value.trim() || "Trang ghi chú mới";
+  note.category = el.categorySelect.value;
+  note.format = "html";
+  note.content = el.paperBody.innerHTML;
+  persistNotes();
+  renderSidebar();
+}
+
 function scheduleSave() {
   el.saveStatus.textContent = "Đang lưu...";
   clearTimeout(state.saveTimer);
   state.saveTimer = setTimeout(() => {
+    state.saveTimer = null;
     const note = state.notes.find((n) => n.id === state.activeId);
     if (!note) return;
     note.title = el.paperTitle.value.trim() || "Trang ghi chú mới";
@@ -161,7 +176,7 @@ function scheduleSave() {
     note.content = el.paperBody.innerHTML;
     persistNotes();
     renderSidebar();
-  }, 350);
+  }, 200);
 }
 
 function saveProgress(fromCloud = false) {
@@ -258,13 +273,14 @@ async function ensureGistId() {
   return created.id;
 }
 
-async function pushToGist(showSuccessToast = false) {
+async function pushToGist(showSuccessToast = false, useKeepalive = false) {
   if (!state.syncCfg.token) return;
   try {
     el.saveStatus.textContent = "Đang đồng bộ ☁️...";
     const gistId = await ensureGistId();
     await ghFetch(`https://api.github.com/gists/${gistId}`, {
       method: "PATCH",
+      keepalive: useKeepalive,
       body: JSON.stringify({
         files: {
           [GIST_FILENAME]: { content: JSON.stringify(buildSyncPayload(), null, 2) },
@@ -344,8 +360,9 @@ function scheduleCloudSync() {
   if (!state.syncCfg.token) return;
   clearTimeout(state.syncTimer);
   state.syncTimer = setTimeout(() => {
+    state.syncTimer = null;
     pushToGist(false);
-  }, 2500);
+  }, 1200);
 }
 
 function applyTheme(theme) {
@@ -444,6 +461,7 @@ function updateProgressUI() {
 }
 
 function selectNote(id) {
+  flushLocalSave();
   state.activeId = id;
   window.location.hash = id;
   renderActiveNote();
@@ -791,6 +809,26 @@ function bindEvents() {
     localStorage.removeItem(SYNC_CFG_KEY);
     updateSyncUI();
     showToast("Đã ngắt kết nối GitHub Sync.");
+  });
+
+  // Flush pending saves when leaving/hiding tab
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      flushLocalSave();
+      if (state.syncTimer && state.syncCfg.token) {
+        clearTimeout(state.syncTimer);
+        state.syncTimer = null;
+        pushToGist(false, true);
+      }
+    }
+  });
+  window.addEventListener("beforeunload", () => {
+    flushLocalSave();
+    if (state.syncTimer && state.syncCfg.token) {
+      clearTimeout(state.syncTimer);
+      state.syncTimer = null;
+      pushToGist(false, true);
+    }
   });
 }
 

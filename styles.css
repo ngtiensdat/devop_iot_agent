@@ -753,8 +753,16 @@ html, body {
     display: inline-flex;
   }
 
-  .breadcrumb-hint, .save-status {
+  .breadcrumb-hint {
     display: none;
+  }
+
+  .save-status {
+    font-size: 0.72rem;
+    max-width: 85px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .sidebar {
