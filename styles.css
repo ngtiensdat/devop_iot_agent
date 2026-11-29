@@ -1,38 +1,44 @@
 :root {
-  --bg: #eef1f6;
+  --bg: #f5fbf7;
   --paper: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-hover: #f1f5f9;
-  --border: #dfe5ee;
-  --text: #18202c;
-  --text-muted: #64748b;
-  --accent: #4f46e5;
-  --accent-soft: rgba(79, 70, 229, 0.1);
-  --success: #16a34a;
+  --bg-hover: #e9fced;
+  --border: #d4ecdc;
+  --text: #0d1f14;
+  --text-muted: #52705e;
+  --accent: #18e667;
+  --accent-ink: #048a3a;
+  --accent-on: #042410;
+  --accent-glow: 0 0 14px rgba(24, 230, 103, 0.38);
+  --accent-soft: rgba(24, 230, 103, 0.15);
+  --success: #00c853;
   --danger: #dc2626;
-  --code-bg: #f4f6fa;
-  --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
-  --paper-shadow: 0 8px 30px rgba(15, 23, 42, 0.07);
+  --code-bg: #f3f9f5;
+  --shadow: 0 4px 20px rgba(8, 36, 18, 0.06);
+  --paper-shadow: 0 8px 30px rgba(8, 36, 18, 0.07);
   --sidebar-w: 285px;
   --topbar-h: 56px;
   --radius: 12px;
 }
 
 [data-theme="dark"] {
-  --bg: #0c0e14;
-  --paper: #151821;
-  --bg-elevated: #141720;
-  --bg-hover: #1f2432;
-  --border: #272d3d;
-  --text: #e6e8ef;
-  --text-muted: #94a0b8;
-  --accent: #6366f1;
-  --accent-soft: rgba(99, 102, 241, 0.16);
-  --success: #22c55e;
+  --bg: #090e0b;
+  --paper: #101813;
+  --bg-elevated: #0f1612;
+  --bg-hover: #17241c;
+  --border: #1f3326;
+  --text: #e6f5eb;
+  --text-muted: #8ab399;
+  --accent: #22ff77;
+  --accent-ink: #22ff77;
+  --accent-on: #042410;
+  --accent-glow: 0 0 16px rgba(34, 255, 120, 0.35);
+  --accent-soft: rgba(34, 255, 120, 0.14);
+  --success: #22ff77;
   --danger: #ef4444;
-  --code-bg: #10131b;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  --paper-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+  --code-bg: #0b120e;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --paper-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
 }
 
 * {
@@ -126,10 +132,12 @@ html, body {
 
 .btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-on);
+  font-weight: 600;
+  box-shadow: var(--accent-glow);
 }
 .btn-primary:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.05);
 }
 
 .btn-outline {
@@ -309,8 +317,9 @@ html, body {
 
 .nav-item.active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
+  border-left: 3px solid var(--accent);
 }
 
 .nav-item-title {
@@ -441,8 +450,9 @@ html, body {
 
 .tb-btn-accent {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
+  border: 1px solid rgba(24, 230, 103, 0.35);
 }
 
 .tb-sep {
@@ -592,7 +602,7 @@ html, body {
 }
 
 .markdown-body a {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .checklist-item {
