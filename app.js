@@ -63,6 +63,9 @@ const el = {
   btnInsertChecklist: document.getElementById("btn-insert-checklist"),
   btnInsertCode: document.getElementById("btn-insert-code"),
   btnInsertTable: document.getElementById("btn-insert-table"),
+  tablePickerPopover: document.getElementById("table-picker-popover"),
+  tablePickerLabel: document.getElementById("table-picker-label"),
+  tablePickerGrid: document.getElementById("table-picker-grid"),
   tableTools: document.getElementById("table-tools"),
   btnTblAddRow: document.getElementById("btn-tbl-add-row"),
   btnTblAddCol: document.getElementById("btn-tbl-add-col"),
@@ -1234,21 +1237,111 @@ function bindEvents() {
   document.addEventListener("selectionchange", updateTableToolsVisibility);
 
   el.btnInsertTable?.addEventListener("mousedown", (e) => e.preventDefault());
-  el.btnInsertTable?.addEventListener("click", () => {
-    const tableHtml = `
-      <table class="note-table">
-        <thead>
-          <tr><th>Cột 1</th><th>Cột 2</th><th>Cột 3</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><br></td><td><br></td><td><br></td></tr>
-          <tr><td><br></td><td><br></td><td><br></td></tr>
-        </tbody>
-      </table><p><br></p>
-    `.trim();
+
+  // Build Word-style 8x8 Table Grid Picker
+  let tableSavedRange = null;
+  let tableHideTimer = null;
+
+  const buildTablePickerGrid = () => {
+    if (!el.tablePickerGrid) return;
+    el.tablePickerGrid.innerHTML = "";
+    for (let r = 1; r <= 8; r++) {
+      for (let c = 1; c <= 8; c++) {
+        const cell = document.createElement("div");
+        cell.className = "table-picker-cell";
+        cell.dataset.row = String(r);
+        cell.dataset.col = String(c);
+        el.tablePickerGrid.appendChild(cell);
+      }
+    }
+  };
+  buildTablePickerGrid();
+
+  const highlightTableGrid = (maxR, maxC) => {
+    el.tablePickerGrid?.querySelectorAll(".table-picker-cell").forEach((cell) => {
+      const r = Number(cell.dataset.row);
+      const c = Number(cell.dataset.col);
+      cell.classList.toggle("active", r <= maxR && c <= maxC);
+    });
+    if (el.tablePickerLabel) {
+      el.tablePickerLabel.textContent = maxR > 0 ? `Bảng ${maxR} × ${maxC}` : "Chèn bảng (di chuột để chọn)";
+    }
+  };
+
+  const openTablePicker = () => {
+    clearTimeout(tableHideTimer);
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && el.paperBody.contains(sel.anchorNode)) {
+      tableSavedRange = sel.getRangeAt(0).cloneRange();
+    }
+    const rect = el.btnInsertTable.getBoundingClientRect();
+    el.tablePickerPopover.style.top = `${Math.round(rect.bottom + 6)}px`;
+    el.tablePickerPopover.style.left = `${Math.max(8, Math.min(window.innerWidth - 220, Math.round(rect.left)))}px`;
+    highlightTableGrid(0, 0);
+    el.tablePickerPopover.classList.remove("hidden");
+  };
+
+  const scheduleCloseTablePicker = () => {
+    clearTimeout(tableHideTimer);
+    tableHideTimer = setTimeout(() => {
+      el.tablePickerPopover?.classList.add("hidden");
+    }, 180);
+  };
+
+  el.btnInsertTable?.addEventListener("mouseenter", openTablePicker);
+  el.btnInsertTable?.addEventListener("mouseleave", scheduleCloseTablePicker);
+  el.btnInsertTable?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (el.tablePickerPopover.classList.contains("hidden")) openTablePicker();
+    else el.tablePickerPopover.classList.add("hidden");
+  });
+
+  el.tablePickerPopover?.addEventListener("mouseenter", () => clearTimeout(tableHideTimer));
+  el.tablePickerPopover?.addEventListener("mouseleave", scheduleCloseTablePicker);
+
+  el.tablePickerGrid?.addEventListener("pointermove", (e) => {
+    const cell = e.target.closest(".table-picker-cell");
+    if (!cell) return;
+    highlightTableGrid(Number(cell.dataset.row), Number(cell.dataset.col));
+  });
+
+  el.tablePickerGrid?.addEventListener("click", (e) => {
+    const cell = e.target.closest(".table-picker-cell");
+    if (!cell) return;
+    const rows = Number(cell.dataset.row);
+    const cols = Number(cell.dataset.col);
+
+    let ths = "";
+    for (let c = 1; c <= cols; c++) ths += `<th>Cột ${c}</th>`;
+    let trs = "";
+    for (let r = 2; r <= rows; r++) {
+      let tds = "";
+      for (let c = 1; c <= cols; c++) tds += `<td><br></td>`;
+      trs += `<tr>${tds}</tr>`;
+    }
+    const tbodyHtml = trs ? `<tbody>${trs}</tbody>` : "";
+    const tableHtml = `<table class="note-table"><thead><tr>${ths}</tr></thead>${tbodyHtml}</table><p><br></p>`;
+
+    el.paperBody.focus();
+    if (tableSavedRange) {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(tableSavedRange);
+    }
     insertHtmlAtCursor(tableHtml);
+    el.tablePickerPopover.classList.add("hidden");
     updatePageMetrics();
-    showToast("Đã chèn bảng 3×3!");
+    showToast(`Đã chèn bảng ${rows} × ${cols}!`);
+  });
+
+  document.addEventListener("click", (e) => {
+    if (
+      !el.tablePickerPopover?.classList.contains("hidden") &&
+      !el.tablePickerPopover?.contains(e.target) &&
+      e.target !== el.btnInsertTable
+    ) {
+      el.tablePickerPopover.classList.add("hidden");
+    }
   });
 
   [el.btnTblAddRow, el.btnTblAddCol, el.btnTblDelRow, el.btnTblDelCol, el.btnTblDel].forEach((b) => {
