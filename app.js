@@ -76,6 +76,18 @@ const el = {
   geminiKeyInput: document.getElementById("gemini-key-input"),
   btnInsertRawDraw: document.getElementById("btn-insert-raw-draw"),
   btnAiBeautify: document.getElementById("btn-ai-beautify"),
+  btnAiPanel: document.getElementById("btn-ai-panel"),
+  aiPanel: document.getElementById("ai-panel"),
+  btnAiClose: document.getElementById("btn-ai-close"),
+  btnAiClear: document.getElementById("btn-ai-clear"),
+  aiKeyBanner: document.getElementById("ai-key-banner"),
+  aiPanelKeyInput: document.getElementById("ai-panel-key-input"),
+  btnAiSaveKey: document.getElementById("btn-ai-save-key"),
+  aiMessages: document.getElementById("ai-messages"),
+  aiChatForm: document.getElementById("ai-chat-form"),
+  aiChatInput: document.getElementById("ai-chat-input"),
+  aiIncludeContext: document.getElementById("ai-include-context"),
+  btnAiSend: document.getElementById("btn-ai-send"),
 };
 
 function mdToHtml(mdText) {
@@ -522,6 +534,101 @@ async function beautifyDrawingWithAI() {
   } finally {
     el.btnAiBeautify.disabled = false;
     el.btnAiBeautify.textContent = origLabel;
+  }
+}
+
+// ==================== RIGHT-SIDE AI CHAT PANEL ====================
+const chatHistory = [];
+
+function refreshAiKeyBanner() {
+  const hasKey = Boolean(localStorage.getItem(GEMINI_KEY_STORAGE));
+  el.aiKeyBanner.classList.toggle("hidden", hasKey);
+}
+
+function appendChatMessage(role, text) {
+  const msg = document.createElement("div");
+  msg.className = `ai-msg ${role === "user" ? "ai-msg-user" : "ai-msg-bot"}`;
+
+  const contentDiv = document.createElement("div");
+  contentDiv.className = "ai-msg-content";
+  if (role === "user") {
+    contentDiv.textContent = text;
+  } else {
+    contentDiv.innerHTML = mdToHtml(text);
+    if (window.hljs) {
+      contentDiv.querySelectorAll("pre code").forEach((b) => window.hljs.highlightElement(b));
+    }
+  }
+  msg.appendChild(contentDiv);
+
+  if (role === "model" && text) {
+    const insertBtn = document.createElement("button");
+    insertBtn.type = "button";
+    insertBtn.className = "btn btn-outline ai-insert-btn";
+    insertBtn.textContent = "📋 Chèn vào bài";
+    insertBtn.addEventListener("click", () => {
+      insertHtmlAtCursor(mdToHtml(text) + "<p><br></p>");
+      showToast("Đã chèn câu trả lời AI vào tờ giấy!");
+    });
+    msg.appendChild(insertBtn);
+  }
+
+  el.aiMessages.appendChild(msg);
+  el.aiMessages.scrollTop = el.aiMessages.scrollHeight;
+  return msg;
+}
+
+async function sendChatMessage(userText) {
+  const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || el.aiPanelKeyInput.value || "").trim();
+  if (!apiKey) {
+    el.aiKeyBanner.classList.remove("hidden");
+    el.aiPanelKeyInput.focus();
+    showToast("Vui lòng nhập Gemini API Key trước!");
+    return;
+  }
+
+  appendChatMessage("user", userText);
+  chatHistory.push({ role: "user", parts: [{ text: userText }] });
+
+  const thinkingEl = appendChatMessage("model", "_Đang suy nghĩ..._");
+  el.btnAiSend.disabled = true;
+
+  let systemInstruction =
+    "Bạn là gia sư kỹ thuật tận tâm (chuyên Python, IoT/MQTT, AI Agent/MCP, và DevOps). Trả lời ngắn gọn, súc tích, dễ hiểu bằng tiếng Việt, có ví dụ code thực tế khi cần.";
+
+  if (el.aiIncludeContext.checked) {
+    const title = el.paperTitle.value.trim();
+    const bodyText = stripHtml(el.paperBody.innerHTML).slice(0, 3500);
+    systemInstruction += `\n\nNgười dùng đang mở bài học: "${title}".\nNội dung hiện tại trên tờ giấy:\n"""\n${bodyText}\n"""`;
+  }
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemInstruction }] },
+          contents: chatHistory.slice(-12),
+        }),
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Gemini API ${res.status}: ${errText.slice(0, 120)}`);
+    }
+    const json = await res.json();
+    const reply = json?.candidates?.[0]?.content?.parts?.[0]?.text || "Không có phản hồi.";
+    chatHistory.push({ role: "model", parts: [{ text: reply }] });
+    thinkingEl.remove();
+    appendChatMessage("model", reply);
+  } catch (err) {
+    console.error(err);
+    thinkingEl.remove();
+    appendChatMessage("model", "⚠️ Không gọi được Gemini API. Hãy kiểm tra lại API Key.");
+  } finally {
+    el.btnAiSend.disabled = false;
   }
 }
 
@@ -1061,6 +1168,41 @@ function bindEvents() {
   });
 
   el.btnAiBeautify.addEventListener("click", beautifyDrawingWithAI);
+
+  // Right-side AI Chat Panel events
+  el.btnAiPanel.addEventListener("click", () => {
+    el.aiPanel.classList.toggle("hidden");
+    refreshAiKeyBanner();
+    if (!el.aiPanel.classList.contains("hidden")) {
+      el.aiChatInput.focus();
+    }
+  });
+  el.btnAiClose.addEventListener("click", () => el.aiPanel.classList.add("hidden"));
+  el.btnAiClear.addEventListener("click", () => {
+    chatHistory.length = 0;
+    el.aiMessages.innerHTML = "";
+    appendChatMessage("model", "Đã làm mới cuộc trò chuyện. Bạn muốn hỏi gì về bài học này?");
+  });
+  el.btnAiSaveKey.addEventListener("click", () => {
+    const key = el.aiPanelKeyInput.value.trim();
+    if (!key) return;
+    localStorage.setItem(GEMINI_KEY_STORAGE, key);
+    refreshAiKeyBanner();
+    showToast("Đã lưu Gemini API Key!");
+  });
+  el.aiChatInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      el.aiChatForm.requestSubmit();
+    }
+  });
+  el.aiChatForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = el.aiChatInput.value.trim();
+    if (!text) return;
+    el.aiChatInput.value = "";
+    sendChatMessage(text);
+  });
 }
 
 // Init

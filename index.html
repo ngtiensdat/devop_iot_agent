@@ -33,6 +33,9 @@
         <button class="btn btn-outline btn-sm" id="btn-sync-modal" title="Đồng bộ giữa máy tính & điện thoại qua GitHub">
           ☁️ Sync
         </button>
+        <button class="btn btn-outline btn-sm" id="btn-ai-panel" title="Mở khung chat Trợ lý AI bên phải">
+          🤖 Hỏi AI
+        </button>
         <button class="btn btn-primary btn-sm" id="btn-new-note" title="Tạo trang giấy ghi chú mới">
           + Trang mới
         </button>
@@ -160,6 +163,44 @@
           <button class="btn btn-outline" id="btn-next">Bài tiếp theo →</button>
         </footer>
       </main>
+
+      <!-- Right-side AI Chat Panel (Antigravity style) -->
+      <aside class="ai-panel hidden" id="ai-panel" aria-label="Trợ lý AI">
+        <div class="ai-panel-header">
+          <div class="ai-panel-title">
+            <span>🤖</span>
+            <span>Trợ lý học tập AI</span>
+          </div>
+          <div class="ai-panel-actions">
+            <button class="icon-btn" id="btn-ai-clear" title="Xóa đoạn chat">🗑️</button>
+            <button class="icon-btn" id="btn-ai-close" title="Đóng khung chat">✕</button>
+          </div>
+        </div>
+
+        <div class="ai-key-banner" id="ai-key-banner">
+          <input type="password" id="ai-panel-key-input" class="form-input" placeholder="Dán Gemini API Key (AIza...) để chat" />
+          <button class="btn btn-primary btn-sm" id="btn-ai-save-key">Lưu</button>
+        </div>
+
+        <div class="ai-messages" id="ai-messages">
+          <div class="ai-msg ai-msg-bot">
+            <div class="ai-msg-content">
+              Chào bạn! Mình đã đọc được tiêu đề và nội dung bài học bạn đang mở. Bạn có thể hỏi giải thích lý thuyết, sửa lỗi code hoặc nhờ gợi ý cách làm bài thực hành nhé!
+            </div>
+          </div>
+        </div>
+
+        <form class="ai-input-bar" id="ai-chat-form">
+          <label class="ai-context-toggle" title="Gửi kèm nội dung bài đang mở cho AI hiểu ngữ cảnh">
+            <input type="checkbox" id="ai-include-context" checked />
+            <span>Đính kèm bài đang học</span>
+          </label>
+          <div class="ai-input-row">
+            <textarea id="ai-chat-input" rows="2" placeholder="Hỏi AI về bài học này... (Enter để gửi)"></textarea>
+            <button type="submit" class="btn btn-primary btn-sm" id="btn-ai-send">Gửi</button>
+          </div>
+        </form>
+      </aside>
     </div>
   </div>
 
