@@ -30,6 +30,9 @@
 
       <div class="topbar-actions">
         <span class="save-status" id="save-status"></span>
+        <button class="btn btn-outline btn-sm" id="btn-sync-modal" title="Đồng bộ giữa máy tính & điện thoại qua GitHub">
+          ☁️ Sync
+        </button>
         <button class="btn btn-primary btn-sm" id="btn-new-note" title="Tạo trang giấy ghi chú mới">
           + Trang mới
         </button>
@@ -154,6 +157,39 @@
           <button class="btn btn-outline" id="btn-next">Bài tiếp theo →</button>
         </footer>
       </main>
+    </div>
+  </div>
+
+  <!-- GitHub Sync Modal -->
+  <div class="modal-backdrop hidden" id="sync-modal-backdrop">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+      <div class="modal-header">
+        <h3 id="sync-modal-title">☁️ GitHub Sync (Máy tính ↔ Điện thoại)</h3>
+        <button class="icon-btn" id="btn-close-sync" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Dán <strong>GitHub Personal Access Token</strong> (chỉ cần quyền <code>gist</code>) để tự động lưu ghi chú & ảnh vào 1 <strong>Secret Gist</strong> riêng tư trên tài khoản GitHub của bạn. Dùng cùng Token này trên điện thoại là tự đồng bộ!
+        </p>
+        <label class="form-label" for="sync-token-input">GitHub Token (PAT)</label>
+        <input type="password" id="sync-token-input" class="form-input" placeholder="ghp_xxxxxxxxxxxx..." autocomplete="off" />
+
+        <div class="sync-info-row" id="sync-info-row">
+          <span id="sync-status-detail">Chưa kết nối GitHub Sync.</span>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn btn-outline btn-sm" id="btn-sync-pull" title="Tải bản mới nhất từ GitHub về máy này">
+            ⬇️ Tải từ GitHub
+          </button>
+          <button class="btn btn-outline btn-sm" id="btn-sync-disconnect">
+            Ngắt kết nối
+          </button>
+          <button class="btn btn-primary btn-sm" id="btn-sync-save">
+            ☁️ Lưu & Đồng bộ ngay
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

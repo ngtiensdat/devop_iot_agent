@@ -4,6 +4,9 @@ const STORAGE_KEY = "devop_iot_agent_notes_v4";
 const LEGACY_KEY = "devop_iot_agent_notes_v3";
 const PROGRESS_KEY = "devop_iot_agent_progress_v1";
 const THEME_KEY = "devop_iot_agent_theme_v2";
+const SYNC_CFG_KEY = "devop_iot_agent_sync_v1";
+const LOCAL_UPDATED_KEY = "devop_iot_agent_updated_v1";
+const GIST_FILENAME = "devop_iot_agent_notes.json";
 
 const state = {
   notes: [],
@@ -13,6 +16,8 @@ const state = {
   collapsedCats: new Set(),
   readOnly: false,
   saveTimer: null,
+  syncTimer: null,
+  syncCfg: { token: "", gistId: "", lastSyncedAt: "" },
 };
 
 const el = {
@@ -48,6 +53,14 @@ const el = {
   btnPrev: document.getElementById("btn-prev"),
   btnNext: document.getElementById("btn-next"),
   toast: document.getElementById("toast"),
+  btnSyncModal: document.getElementById("btn-sync-modal"),
+  syncModalBackdrop: document.getElementById("sync-modal-backdrop"),
+  btnCloseSync: document.getElementById("btn-close-sync"),
+  syncTokenInput: document.getElementById("sync-token-input"),
+  syncStatusDetail: document.getElementById("sync-status-detail"),
+  btnSyncSave: document.getElementById("btn-sync-save"),
+  btnSyncPull: document.getElementById("btn-sync-pull"),
+  btnSyncDisconnect: document.getElementById("btn-sync-disconnect"),
 };
 
 function mdToHtml(mdText) {
@@ -122,10 +135,14 @@ function loadState() {
   state.activeId = initial ? initial.id : null;
 }
 
-function persistNotes() {
+function persistNotes(fromCloud = false) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.notes));
-    el.saveStatus.textContent = "Đã lưu";
+    if (!fromCloud) {
+      localStorage.setItem(LOCAL_UPDATED_KEY, new Date().toISOString());
+      el.saveStatus.textContent = "Đã lưu";
+      scheduleCloudSync();
+    }
   } catch (err) {
     el.saveStatus.textContent = "Lỗi lưu (dung lượng đầy)";
     showToast("Bộ nhớ trình duyệt gần đầy! Hãy bấm 'Xuất' để sao lưu.");
@@ -147,8 +164,188 @@ function scheduleSave() {
   }, 350);
 }
 
-function saveProgress() {
+function saveProgress(fromCloud = false) {
   localStorage.setItem(PROGRESS_KEY, JSON.stringify([...state.completedIds]));
+  if (!fromCloud) {
+    localStorage.setItem(LOCAL_UPDATED_KEY, new Date().toISOString());
+    scheduleCloudSync();
+  }
+}
+
+// ==================== GITHUB GIST SYNC ====================
+function loadSyncCfg() {
+  try {
+    const cfg = JSON.parse(localStorage.getItem(SYNC_CFG_KEY) || "null");
+    if (cfg && cfg.token) {
+      state.syncCfg = {
+        token: cfg.token || "",
+        gistId: cfg.gistId || "",
+        lastSyncedAt: cfg.lastSyncedAt || "",
+      };
+    }
+  } catch {
+    state.syncCfg = { token: "", gistId: "", lastSyncedAt: "" };
+  }
+  updateSyncUI();
+}
+
+function saveSyncCfg() {
+  localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(state.syncCfg));
+  updateSyncUI();
+}
+
+function updateSyncUI() {
+  const connected = Boolean(state.syncCfg.token);
+  el.btnSyncModal.classList.toggle("btn-sync-connected", connected);
+  el.btnSyncModal.textContent = connected ? "☁️ Đã Sync" : "☁️ Sync";
+  if (connected) {
+    const timeStr = state.syncCfg.lastSyncedAt
+      ? new Date(state.syncCfg.lastSyncedAt).toLocaleString("vi-VN")
+      : "Chưa đồng bộ";
+    el.syncStatusDetail.textContent = `Đã kết nối • Gist: ${state.syncCfg.gistId || "Đang tìm..."} • Lần cuối: ${timeStr}`;
+  } else {
+    el.syncStatusDetail.textContent = "Chưa kết nối GitHub Sync.";
+  }
+}
+
+async function ghFetch(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${state.syncCfg.token}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`GitHub API ${res.status}: ${errText.slice(0, 120)}`);
+  }
+  return res.json();
+}
+
+function buildSyncPayload() {
+  return {
+    updatedAt: localStorage.getItem(LOCAL_UPDATED_KEY) || new Date().toISOString(),
+    notes: state.notes,
+    completedIds: [...state.completedIds],
+  };
+}
+
+async function ensureGistId() {
+  if (state.syncCfg.gistId) return state.syncCfg.gistId;
+  const gists = await ghFetch("https://api.github.com/gists?per_page=30");
+  const found = gists.find((g) => g.files && g.files[GIST_FILENAME]);
+  if (found) {
+    state.syncCfg.gistId = found.id;
+    saveSyncCfg();
+    return found.id;
+  }
+  const created = await ghFetch("https://api.github.com/gists", {
+    method: "POST",
+    body: JSON.stringify({
+      description: "Study Notes Sync (devop_iot_agent)",
+      public: false,
+      files: {
+        [GIST_FILENAME]: { content: JSON.stringify(buildSyncPayload(), null, 2) },
+      },
+    }),
+  });
+  state.syncCfg.gistId = created.id;
+  state.syncCfg.lastSyncedAt = new Date().toISOString();
+  saveSyncCfg();
+  return created.id;
+}
+
+async function pushToGist(showSuccessToast = false) {
+  if (!state.syncCfg.token) return;
+  try {
+    el.saveStatus.textContent = "Đang đồng bộ ☁️...";
+    const gistId = await ensureGistId();
+    await ghFetch(`https://api.github.com/gists/${gistId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        files: {
+          [GIST_FILENAME]: { content: JSON.stringify(buildSyncPayload(), null, 2) },
+        },
+      }),
+    });
+    state.syncCfg.lastSyncedAt = new Date().toISOString();
+    saveSyncCfg();
+    el.saveStatus.textContent = "Đã đồng bộ ☁️";
+    if (showSuccessToast) showToast("Đã đẩy ghi chú lên GitHub!");
+  } catch (err) {
+    if (String(err.message).includes("404")) {
+      state.syncCfg.gistId = "";
+      saveSyncCfg();
+    }
+    el.saveStatus.textContent = "Lỗi Sync";
+    if (showSuccessToast) showToast("Lỗi GitHub Sync: kiểm tra lại Token.");
+  }
+}
+
+async function pullFromGist(force = false) {
+  if (!state.syncCfg.token) return;
+  try {
+    el.saveStatus.textContent = "Đang tải từ ☁️...";
+    const gists = state.syncCfg.gistId
+      ? [await ghFetch(`https://api.github.com/gists/${state.syncCfg.gistId}`)]
+      : await ghFetch("https://api.github.com/gists?per_page=30");
+
+    const target = state.syncCfg.gistId
+      ? gists[0]
+      : gists.find((g) => g.files && g.files[GIST_FILENAME]);
+
+    if (!target || !target.files || !target.files[GIST_FILENAME]) {
+      await pushToGist(force);
+      return;
+    }
+
+    state.syncCfg.gistId = target.id;
+    const fileObj = target.files[GIST_FILENAME];
+    const rawText = fileObj.truncated
+      ? await fetch(fileObj.raw_url).then((r) => r.text())
+      : fileObj.content;
+
+    const data = JSON.parse(rawText);
+    const localUpdated = localStorage.getItem(LOCAL_UPDATED_KEY);
+    const cloudNewer =
+      force ||
+      !localUpdated ||
+      (data.updatedAt && new Date(data.updatedAt) > new Date(localUpdated));
+
+    if (cloudNewer && Array.isArray(data.notes)) {
+      state.notes = data.notes.map(normalizeNote);
+      if (Array.isArray(data.completedIds)) {
+        state.completedIds = new Set(data.completedIds);
+        saveProgress(true);
+      }
+      localStorage.setItem(LOCAL_UPDATED_KEY, data.updatedAt || new Date().toISOString());
+      persistNotes(true);
+      if (!state.notes.some((n) => n.id === state.activeId)) {
+        state.activeId = state.notes[0]?.id || null;
+      }
+      renderActiveNote();
+      renderSidebar();
+      if (force) showToast("Đã tải ghi chú mới nhất từ GitHub!");
+    }
+
+    state.syncCfg.lastSyncedAt = new Date().toISOString();
+    saveSyncCfg();
+    el.saveStatus.textContent = "Đã đồng bộ ☁️";
+  } catch (err) {
+    el.saveStatus.textContent = "Lỗi Sync";
+    if (force) showToast("Không thể tải từ GitHub. Kiểm tra lại Token.");
+  }
+}
+
+function scheduleCloudSync() {
+  if (!state.syncCfg.token) return;
+  clearTimeout(state.syncTimer);
+  state.syncTimer = setTimeout(() => {
+    pushToGist(false);
+  }, 2500);
 }
 
 function applyTheme(theme) {
@@ -552,11 +749,58 @@ function bindEvents() {
     }
     e.target.value = "";
   });
+
+  // Sync Modal events
+  el.btnSyncModal.addEventListener("click", () => {
+    el.syncTokenInput.value = state.syncCfg.token || "";
+    updateSyncUI();
+    el.syncModalBackdrop.classList.remove("hidden");
+  });
+  el.btnCloseSync.addEventListener("click", () => {
+    el.syncModalBackdrop.classList.add("hidden");
+  });
+  el.syncModalBackdrop.addEventListener("click", (e) => {
+    if (e.target === el.syncModalBackdrop) {
+      el.syncModalBackdrop.classList.add("hidden");
+    }
+  });
+  el.btnSyncSave.addEventListener("click", async () => {
+    const token = el.syncTokenInput.value.trim();
+    if (!token) {
+      showToast("Vui lòng nhập GitHub Token!");
+      return;
+    }
+    const isNewToken = token !== state.syncCfg.token;
+    state.syncCfg.token = token;
+    if (isNewToken) state.syncCfg.gistId = "";
+    saveSyncCfg();
+    await pullFromGist(false);
+    await pushToGist(true);
+  });
+  el.btnSyncPull.addEventListener("click", async () => {
+    const token = el.syncTokenInput.value.trim();
+    if (token) {
+      state.syncCfg.token = token;
+      saveSyncCfg();
+    }
+    await pullFromGist(true);
+  });
+  el.btnSyncDisconnect.addEventListener("click", () => {
+    state.syncCfg = { token: "", gistId: "", lastSyncedAt: "" };
+    el.syncTokenInput.value = "";
+    localStorage.removeItem(SYNC_CFG_KEY);
+    updateSyncUI();
+    showToast("Đã ngắt kết nối GitHub Sync.");
+  });
 }
 
 // Init
 applyTheme(localStorage.getItem(THEME_KEY) || "light");
 loadState();
+loadSyncCfg();
 bindEvents();
 renderActiveNote();
 renderSidebar();
+if (state.syncCfg.token) {
+  pullFromGist(false);
+}
