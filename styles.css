@@ -834,16 +834,23 @@ html, body {
 /* GitHub Dark Syntax Colors inside Code Card */
 .code-card-code .hljs-keyword,
 .code-card-code .hljs-selector-tag,
-.code-card-code .hljs-built_in { color: #ff7b72; }
+.code-card-code .hljs-built_in { color: #ff7b72 !important; }
+.code-card-code .hljs-type,
+.code-card-code .hljs-class,
+.code-card-code .hljs-title.class_ { color: #ffa657 !important; }
 .code-card-code .hljs-string,
-.code-card-code .hljs-attr { color: #a5d6ff; }
+.code-card-code .hljs-attr { color: #a5d6ff !important; }
 .code-card-code .hljs-number,
-.code-card-code .hljs-literal { color: #79c0ff; }
+.code-card-code .hljs-literal,
+.code-card-code .hljs-symbol { color: #79c0ff !important; }
 .code-card-code .hljs-title,
-.code-card-code .hljs-function { color: #d2a8ff; }
-.code-card-code .hljs-comment { color: #8b949e; font-style: italic; }
+.code-card-code .hljs-function,
+.code-card-code .hljs-title.function_ { color: #d2a8ff !important; }
+.code-card-code .hljs-comment,
+.code-card-code .hljs-meta { color: #8b949e !important; font-style: italic; }
 .code-card-code .hljs-params,
-.code-card-code .hljs-variable { color: #ffa657; }
+.code-card-code .hljs-variable,
+.code-card-code .hljs-property { color: #ffa657 !important; }
 
 .markdown-body img {
   display: block;
