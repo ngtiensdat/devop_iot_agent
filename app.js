@@ -1,7 +1,7 @@
 import { CATEGORIES, DEFAULT_NOTES } from "./data/curriculum.js";
 
-const STORAGE_KEY = "devop_iot_agent_notes_v6";
-const LEGACY_KEY = "devop_iot_agent_notes_v5";
+const STORAGE_KEY = "devop_iot_agent_notes_v7";
+const LEGACY_KEY = "devop_iot_agent_notes_v6";
 const PROGRESS_KEY = "devop_iot_agent_progress_v1";
 const THEME_KEY = "devop_iot_agent_theme_v2";
 const SYNC_CFG_KEY = "devop_iot_agent_sync_v1";
@@ -38,6 +38,11 @@ const el = {
   btnPrint: document.getElementById("btn-print"),
   btnDeleteNote: document.getElementById("btn-delete-note"),
   paperToolbar: document.getElementById("paper-toolbar"),
+  splitWorkspace: document.getElementById("split-workspace"),
+  guidePane: document.getElementById("guide-pane"),
+  guideBody: document.getElementById("guide-body"),
+  tabPaneGuide: document.getElementById("tab-pane-guide"),
+  tabPaneNote: document.getElementById("tab-pane-note"),
   paperSheet: document.getElementById("paper-sheet"),
   paperTitle: document.getElementById("paper-title"),
   paperBody: document.getElementById("paper-body"),
@@ -118,14 +123,31 @@ function showToast(msg) {
   showToast._t = setTimeout(() => el.toast.classList.remove("show"), 2400);
 }
 
-function normalizeNote(note) {
-  if (note.format === "html") return { ...note };
+function normalizeNote(note, isDefaultInit = false) {
+  const def = DEFAULT_NOTES.find((d) => d.id === note.id);
+  if (isDefaultInit && def) {
+    return {
+      id: def.id,
+      category: def.category,
+      title: def.title,
+      format: "html",
+      guideContent: def.content,
+      content: "<p></p>",
+    };
+  }
+  if (note.format === "html") {
+    return {
+      ...note,
+      guideContent: def ? def.content : (note.guideContent || ""),
+    };
+  }
   return {
     id: note.id,
     category: note.category,
     title: note.title,
     format: "html",
-    content: mdToHtml(note.content || ""),
+    guideContent: def ? def.content : "",
+    content: def ? "<p></p>" : mdToHtml(note.content || ""),
   };
 }
 
@@ -134,20 +156,20 @@ function loadState() {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (Array.isArray(saved) && saved.length > 0) {
       const savedMap = new Map(saved.map((n) => [n.id, normalizeNote(n)]));
-      const merged = DEFAULT_NOTES.map((def) => savedMap.get(def.id) || normalizeNote(def));
+      const merged = DEFAULT_NOTES.map((def) => savedMap.get(def.id) || normalizeNote(def, true));
       const custom = saved
         .filter((n) => !DEFAULT_NOTES.some((d) => d.id === n.id))
-        .map(normalizeNote);
+        .map((n) => normalizeNote(n));
       state.notes = [...merged, ...custom];
     } else {
       const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || "[]");
       const custom = Array.isArray(legacy)
-        ? legacy.filter((n) => String(n.id).startsWith("note-")).map(normalizeNote)
+        ? legacy.filter((n) => String(n.id).startsWith("note-")).map((n) => normalizeNote(n))
         : [];
-      state.notes = [...DEFAULT_NOTES.map(normalizeNote), ...custom];
+      state.notes = [...DEFAULT_NOTES.map((d) => normalizeNote(d, true)), ...custom];
     }
   } catch {
-    state.notes = DEFAULT_NOTES.map(normalizeNote);
+    state.notes = DEFAULT_NOTES.map((d) => normalizeNote(d, true));
   }
 
   try {
@@ -744,7 +766,21 @@ function renderActiveNote() {
   el.paperBody.innerHTML = note.content || "";
   el.doneCheckbox.checked = state.completedIds.has(note.id);
 
-  const isCustom = !DEFAULT_NOTES.some((d) => d.id === note.id);
+  // Render Left Guide Pane
+  const def = DEFAULT_NOTES.find((d) => d.id === note.id);
+  const guideMd = def ? def.content : (note.guideContent || "");
+  if (guideMd) {
+    el.guideBody.innerHTML = mdToHtml(guideMd);
+    if (window.hljs) {
+      el.guideBody.querySelectorAll("pre code").forEach((block) => {
+        window.hljs.highlightElement(block);
+      });
+    }
+  } else {
+    el.guideBody.innerHTML = `<p style="color:var(--text-muted)">Đây là trang ghi chú tự tạo của bạn. Hãy viết nội dung tự do ở khung <strong>📝 Note của tôi</strong> bên cạnh.</p>`;
+  }
+
+  const isCustom = !def;
   el.btnDeleteNote.classList.toggle("hidden", !isCustom);
   el.saveStatus.textContent = "Đã lưu";
 
@@ -931,6 +967,15 @@ function bindEvents() {
   el.btnPrint.addEventListener("click", () => window.print());
   el.btnNewNote.addEventListener("click", createNewPage);
   el.btnDeleteNote.addEventListener("click", deleteCurrentNote);
+
+  // Mobile Split Tabs (Guide vs Note)
+  const setSplitPane = (pane) => {
+    el.splitWorkspace.setAttribute("data-active-pane", pane);
+    el.tabPaneGuide.classList.toggle("active", pane === "guide");
+    el.tabPaneNote.classList.toggle("active", pane === "note");
+  };
+  el.tabPaneGuide.addEventListener("click", () => setSplitPane("guide"));
+  el.tabPaneNote.addEventListener("click", () => setSplitPane("note"));
 
   // Formatting toolbar buttons
   el.paperToolbar.querySelectorAll(".tb-btn[data-cmd]").forEach((btn) => {

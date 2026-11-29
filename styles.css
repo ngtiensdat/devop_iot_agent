@@ -350,13 +350,114 @@ html, body {
 }
 
 .content-header {
-  max-width: 840px;
+  max-width: 1440px;
   margin: 0 auto 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+/* Split Screen: Guide (Left) + Paper Note (Right) */
+.split-tabs {
+  display: none;
+}
+
+.split-workspace {
+  max-width: 1440px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.guide-pane {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px 24px 32px;
+  box-shadow: var(--shadow);
+  max-height: calc(100dvh - 130px);
+  overflow-y: auto;
+}
+
+.note-pane {
+  min-width: 0;
+}
+
+.pane-label {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  padding: 3px 9px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+
+.guide-body {
+  font-size: 0.94rem;
+  line-height: 1.68;
+}
+
+.guide-body h1 {
+  font-size: 1.38rem;
+  margin-top: 4px;
+}
+
+.guide-body h2 {
+  font-size: 1.08rem;
+}
+
+@media (max-width: 1020px) {
+  .split-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px;
+  }
+
+  .split-tab-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-weight: 600;
+    font-size: 0.86rem;
+    cursor: pointer;
+  }
+
+  .split-tab-btn.active {
+    background: var(--accent);
+    color: var(--accent-on);
+  }
+
+  .split-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .guide-pane {
+    max-height: none;
+    padding: 16px;
+  }
+
+  .split-workspace[data-active-pane="guide"] .note-pane {
+    display: none;
+  }
+
+  .split-workspace[data-active-pane="note"] .guide-pane {
+    display: none;
+  }
 }
 
 .breadcrumb-row {
@@ -413,8 +514,7 @@ html, body {
   position: sticky;
   top: 0;
   z-index: 15;
-  max-width: 840px;
-  margin: 0 auto 14px;
+  margin: 0 0 12px;
   padding: 7px 10px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
@@ -465,14 +565,13 @@ html, body {
 
 /* The Paper Sheet */
 .paper-sheet {
-  max-width: 840px;
-  min-height: 72dvh;
-  margin: 0 auto;
+  min-height: 70dvh;
+  margin: 0;
   background: var(--paper);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--paper-shadow);
-  padding: 44px 52px 64px;
+  padding: 28px 34px 56px;
   transition: border-color 0.15s ease;
 }
 
@@ -622,8 +721,8 @@ html, body {
 
 /* Lesson Footer */
 .lesson-footer {
-  max-width: 840px;
-  margin: 24px auto 0;
+  max-width: 1440px;
+  margin: 20px auto 0;
   display: flex;
   justify-content: space-between;
   gap: 12px;
