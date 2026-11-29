@@ -57,6 +57,7 @@ const el = {
   btnUndoDoc: document.getElementById("btn-undo-doc"),
   btnRedoDoc: document.getElementById("btn-redo-doc"),
   btnPageBreak: document.getElementById("btn-page-break"),
+  btnTrimBlanks: document.getElementById("btn-trim-blanks"),
   pageCounter: document.getElementById("page-counter"),
   pageGuides: document.getElementById("page-guides"),
   btnInsertChecklist: document.getElementById("btn-insert-checklist"),
@@ -1066,6 +1067,29 @@ function bindEvents() {
       redoDoc();
       return;
     }
+    if (e.key === "Backspace" && !e.target.closest(".code-card")) {
+      const sel = window.getSelection();
+      if (sel && sel.isCollapsed && sel.rangeCount > 0) {
+        const node = sel.anchorNode;
+        const block = (node.nodeType === 3 ? node.parentElement : node)?.closest("p, div");
+        if (block && el.paperBody.contains(block) && block !== el.paperBody) {
+          const isEmpty = !block.textContent.replace(/\u00a0/g, "").trim() && !block.querySelector("img, .code-card, .page-break");
+          if (isEmpty && block.previousElementSibling) {
+            e.preventDefault();
+            const prev = block.previousElementSibling;
+            block.remove();
+            const r = document.createRange();
+            r.selectNodeContents(prev);
+            r.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(r);
+            scheduleSave();
+            updatePageMetrics();
+            return;
+          }
+        }
+      }
+    }
     if (e.key === "Tab" && !e.target.closest(".code-card")) {
       e.preventDefault();
       if (e.shiftKey) {
@@ -1085,6 +1109,32 @@ function bindEvents() {
   el.btnRedoDoc.addEventListener("click", redoDoc);
   el.btnPageBreak?.addEventListener("mousedown", (e) => e.preventDefault());
   el.btnPageBreak?.addEventListener("click", insertPageBreak);
+  el.btnTrimBlanks?.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnTrimBlanks?.addEventListener("click", () => {
+    let removed = 0;
+    let consecutiveEmpty = 0;
+    [...el.paperBody.children].forEach((child) => {
+      const isEmpty =
+        (child.tagName === "P" || child.tagName === "DIV") &&
+        !child.classList.contains("code-card") &&
+        !child.classList.contains("page-break") &&
+        !child.classList.contains("checklist-item") &&
+        !child.querySelector("img, .code-card, .page-break") &&
+        !child.textContent.replace(/\u00a0/g, "").trim();
+      if (isEmpty) {
+        consecutiveEmpty++;
+        if (consecutiveEmpty > 1) {
+          child.remove();
+          removed++;
+        }
+      } else {
+        consecutiveEmpty = 0;
+      }
+    });
+    scheduleSave();
+    updatePageMetrics();
+    showToast(removed > 0 ? `Đã xóa ${removed} dòng trống thừa!` : "Không có dòng trống thừa.");
+  });
 
   // Sync checkbox clicks inside paper body
   el.paperBody.addEventListener("change", (e) => {
