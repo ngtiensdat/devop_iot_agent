@@ -4,6 +4,7 @@ const STORAGE_KEY = "devop_iot_agent_notes_v7";
 const LEGACY_KEY = "devop_iot_agent_notes_v6";
 const PROGRESS_KEY = "devop_iot_agent_progress_v1";
 const THEME_KEY = "devop_iot_agent_theme_v2";
+const LAYOUT_KEY = "devop_iot_agent_layout_v1";
 const SYNC_CFG_KEY = "devop_iot_agent_sync_v1";
 const GEMINI_KEY_STORAGE = "devop_iot_agent_gemini_key_v1";
 const LOCAL_UPDATED_KEY = "devop_iot_agent_updated_v1";
@@ -43,6 +44,8 @@ const el = {
   guideBody: document.getElementById("guide-body"),
   tabPaneGuide: document.getElementById("tab-pane-guide"),
   tabPaneNote: document.getElementById("tab-pane-note"),
+  resizerSidebar: document.getElementById("resizer-sidebar"),
+  resizerSplit: document.getElementById("resizer-split"),
   paperSheet: document.getElementById("paper-sheet"),
   paperTitle: document.getElementById("paper-title"),
   paperBody: document.getElementById("paper-body"),
@@ -1248,9 +1251,73 @@ function bindEvents() {
     el.aiChatInput.value = "";
     sendChatMessage(text);
   });
+
+  // Column Resizers (Desktop)
+  initColumnResizers();
+}
+
+function loadLayoutPrefs() {
+  try {
+    const prefs = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null");
+    if (!prefs) return;
+    if (prefs.sidebarW) document.documentElement.style.setProperty("--sidebar-w", prefs.sidebarW);
+    if (prefs.guidePct) document.documentElement.style.setProperty("--guide-pct", prefs.guidePct);
+  } catch {
+    // ignore
+  }
+}
+
+function saveLayoutPrefs(patch) {
+  try {
+    const cur = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "{}");
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ ...cur, ...patch }));
+  } catch {
+    // ignore
+  }
+}
+
+function initColumnResizers() {
+  const bindDrag = (handle, onMove) => {
+    if (!handle) return;
+    handle.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      handle.classList.add("dragging");
+      handle.setPointerCapture(e.pointerId);
+      document.body.style.cursor = "col-resize";
+
+      const handleMove = (ev) => onMove(ev);
+      const handleUp = () => {
+        handle.classList.remove("dragging");
+        document.body.style.cursor = "";
+        handle.removeEventListener("pointermove", handleMove);
+        handle.removeEventListener("pointerup", handleUp);
+        handle.removeEventListener("pointercancel", handleUp);
+      };
+      handle.addEventListener("pointermove", handleMove);
+      handle.addEventListener("pointerup", handleUp);
+      handle.addEventListener("pointercancel", handleUp);
+    });
+  };
+
+  bindDrag(el.resizerSidebar, (e) => {
+    const w = Math.max(180, Math.min(480, Math.round(e.clientX)));
+    const val = `${w}px`;
+    document.documentElement.style.setProperty("--sidebar-w", val);
+    saveLayoutPrefs({ sidebarW: val });
+  });
+
+  bindDrag(el.resizerSplit, (e) => {
+    const rect = el.splitWorkspace.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pct = Math.max(22, Math.min(72, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+    const val = `${pct}%`;
+    document.documentElement.style.setProperty("--guide-pct", val);
+    saveLayoutPrefs({ guidePct: val });
+  });
 }
 
 // Init
+loadLayoutPrefs();
 applyTheme(localStorage.getItem(THEME_KEY) || "light");
 loadState();
 loadSyncCfg();

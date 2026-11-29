@@ -17,6 +17,7 @@
   --shadow: 0 4px 20px rgba(8, 36, 18, 0.06);
   --paper-shadow: 0 8px 30px rgba(8, 36, 18, 0.07);
   --sidebar-w: 285px;
+  --guide-pct: 46%;
   --topbar-h: 56px;
   --radius: 12px;
 }
@@ -365,12 +366,51 @@ html, body {
 }
 
 .split-workspace {
-  max-width: 1440px;
+  max-width: 1480px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: 18px;
+  grid-template-columns: minmax(220px, var(--guide-pct)) 10px minmax(260px, 1fr);
+  gap: 4px;
   align-items: start;
+}
+
+/* Draggable Column Resizers */
+.col-resizer {
+  width: 8px;
+  cursor: col-resize;
+  position: relative;
+  align-self: stretch;
+  min-height: 60dvh;
+  flex-shrink: 0;
+  user-select: none;
+  touch-action: none;
+}
+
+.col-resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 3px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background 0.15s ease, height 0.15s ease;
+}
+
+.col-resizer:hover::after,
+.col-resizer.dragging::after {
+  background: var(--accent);
+  height: 72px;
+  box-shadow: var(--accent-glow);
+}
+
+#resizer-sidebar {
+  min-height: auto;
+  background: transparent;
+  border-right: 1px solid var(--border);
+  margin-left: -4px;
 }
 
 .guide-pane {
@@ -415,6 +455,10 @@ html, body {
 }
 
 @media (max-width: 1020px) {
+  .desktop-only {
+    display: none !important;
+  }
+
   .split-tabs {
     display: flex;
     gap: 6px;

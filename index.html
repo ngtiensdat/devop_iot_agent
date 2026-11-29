@@ -77,6 +77,9 @@
         </div>
       </aside>
 
+      <!-- Resizer 1: Sidebar <-> Main -->
+      <div class="col-resizer desktop-only" id="resizer-sidebar" title="Kéo để chỉnh độ rộng Mục lục"></div>
+
       <!-- Main Paper Workspace -->
       <main class="main-content" id="main-content">
         <div class="content-header" id="content-header">
@@ -110,17 +113,20 @@
 
         <!-- Mobile Split Tabs (Guide vs My Note) -->
         <div class="split-tabs" id="split-tabs">
-          <button class="split-tab-btn active" data-pane="guide" id="tab-pane-guide">📖 Cần học</button>
-          <button class="split-tab-btn" data-pane="note" id="tab-pane-note">📝 Note của tôi</button>
+          <button class="split-tab-btn" data-pane="guide" id="tab-pane-guide">📖 Cần học</button>
+          <button class="split-tab-btn active" data-pane="note" id="tab-pane-note">📝 Note của tôi</button>
         </div>
 
         <!-- Split Workspace: Left = Study Guide, Right = My Paper Note -->
-        <div class="split-workspace" id="split-workspace" data-active-pane="guide">
+        <div class="split-workspace" id="split-workspace" data-active-pane="note">
           <!-- Left: What I need to learn -->
           <section class="guide-pane" id="guide-pane" aria-label="Nội dung cần học">
             <div class="pane-label">📖 Những gì cần học</div>
             <div id="guide-body" class="guide-body markdown-body"></div>
           </section>
+
+          <!-- Resizer 2: Guide <-> Note -->
+          <div class="col-resizer desktop-only" id="resizer-split" title="Kéo để chỉnh độ rộng Cần học / Note"></div>
 
           <!-- Right: My Personal Paper Note -->
           <section class="note-pane" id="note-pane" aria-label="Tờ giấy ghi chú của tôi">
