@@ -55,6 +55,9 @@ const el = {
   btnHighlight: document.getElementById("btn-highlight"),
   btnUndoDoc: document.getElementById("btn-undo-doc"),
   btnRedoDoc: document.getElementById("btn-redo-doc"),
+  btnPageBreak: document.getElementById("btn-page-break"),
+  pageCounter: document.getElementById("page-counter"),
+  pageGuides: document.getElementById("page-guides"),
   btnInsertChecklist: document.getElementById("btn-insert-checklist"),
   btnInsertCode: document.getElementById("btn-insert-code"),
   btnInsertImage: document.getElementById("btn-insert-image"),
@@ -841,6 +844,7 @@ function renderActiveNote() {
   el.paperBody.innerHTML = note.content || "";
   resetDocHistory(el.paperBody.innerHTML);
   el.doneCheckbox.checked = state.completedIds.has(note.id);
+  requestAnimationFrame(updatePageMetrics);
 
   // Render Left Guide Pane
   const def = DEFAULT_NOTES.find((d) => d.id === note.id);
@@ -1024,12 +1028,21 @@ function bindEvents() {
 
   el.categorySelect.addEventListener("change", scheduleSave);
   el.paperTitle.addEventListener("input", scheduleSave);
-  el.paperBody.addEventListener("input", scheduleSave);
+  el.paperBody.addEventListener("input", () => {
+    scheduleSave();
+    updatePageMetrics();
+  });
+  document.getElementById("main-content")?.addEventListener("scroll", updateCurrentScrollPage);
 
-  // Word-like shortcuts: Ctrl+Z (Undo), Ctrl+Y / Ctrl+Shift+Z (Redo), Tab / Shift+Tab
+  // Word-like shortcuts: Ctrl+Z (Undo), Ctrl+Y / Ctrl+Shift+Z (Redo), Ctrl+Enter (Page Break), Tab / Shift+Tab
   el.paperBody.addEventListener("keydown", (e) => {
     const isMod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
+    if (isMod && e.key === "Enter") {
+      e.preventDefault();
+      insertPageBreak();
+      return;
+    }
     if (isMod && !e.shiftKey && key === "z") {
       e.preventDefault();
       undoDoc();
@@ -1057,6 +1070,8 @@ function bindEvents() {
   el.btnUndoDoc.addEventListener("click", undoDoc);
   el.btnRedoDoc.addEventListener("mousedown", (e) => e.preventDefault());
   el.btnRedoDoc.addEventListener("click", redoDoc);
+  el.btnPageBreak?.addEventListener("mousedown", (e) => e.preventDefault());
+  el.btnPageBreak?.addEventListener("click", insertPageBreak);
 
   // Sync checkbox clicks inside paper body
   el.paperBody.addEventListener("change", (e) => {
@@ -1644,6 +1659,44 @@ function initColumnResizers() {
     document.documentElement.style.setProperty("--guide-pct", val);
     saveLayoutPrefs({ guidePct: val });
   });
+}
+
+// ==================== A4 PAGINATION & PAGE BREAKS ====================
+const A4_HEIGHT_PX = 1123;
+
+function insertPageBreak() {
+  insertHtmlAtCursor(
+    `<div class="page-break" contenteditable="false"><span class="page-break-label">── Ngắt trang (Page Break) ──</span></div><p><br></p>`
+  );
+  updatePageMetrics();
+}
+
+function updatePageMetrics() {
+  if (!el.paperSheet || !el.pageGuides || !el.pageCounter) return;
+  const totalHeight = el.paperSheet.scrollHeight;
+  const manualBreaks = el.paperBody.querySelectorAll(".page-break").length;
+  const heightPages = Math.max(1, Math.ceil(totalHeight / A4_HEIGHT_PX));
+  const totalPages = Math.max(heightPages, manualBreaks + 1);
+
+  el.pageGuides.innerHTML = "";
+  for (let p = 2; p <= heightPages; p++) {
+    const line = document.createElement("div");
+    line.className = "page-guide-line";
+    line.style.top = `${(p - 1) * A4_HEIGHT_PX}px`;
+    line.innerHTML = `<span class="page-guide-badge">Trang ${p} / ${totalPages}</span>`;
+    el.pageGuides.appendChild(line);
+  }
+  el.paperSheet.dataset.totalPages = String(totalPages);
+  updateCurrentScrollPage();
+}
+
+function updateCurrentScrollPage() {
+  if (!el.paperSheet || !el.pageCounter) return;
+  const totalPages = Number(el.paperSheet.dataset.totalPages || 1);
+  const rect = el.paperSheet.getBoundingClientRect();
+  const scrolledIntoSheet = Math.max(0, 120 - rect.top);
+  const currentPage = Math.min(totalPages, Math.max(1, Math.floor(scrolledIntoSheet / A4_HEIGHT_PX) + 1));
+  el.pageCounter.textContent = `Trang ${currentPage} / ${totalPages}`;
 }
 
 // Init

@@ -163,6 +163,7 @@
               <button class="tb-btn" data-cmd="formatBlock" data-val="BLOCKQUOTE" title="Trích dẫn / Ghi chú nổi bật">❝</button>
               <button class="tb-btn" id="btn-insert-code" title="Chèn khối Code">&lt;/&gt;</button>
               <button class="tb-btn" data-cmd="insertHorizontalRule" title="Đường kẻ ngang">―</button>
+              <button class="tb-btn" id="btn-page-break" title="Ngắt sang trang mới (Ctrl+Enter)">📄 Ngắt trang</button>
               <span class="tb-sep"></span>
               <button class="tb-btn tb-btn-accent" id="btn-insert-image" title="Chèn ảnh (hoặc dán Ctrl+V / kéo thả vào giấy)">
                 🖼️ Chèn ảnh
@@ -176,7 +177,10 @@
 
             <!-- The Paper Sheet -->
             <section class="paper-sheet" id="paper-sheet">
-              <div class="pane-label">📝 Note của tôi</div>
+              <div class="paper-top-meta">
+                <span class="pane-label">📝 Note của tôi (A4)</span>
+                <span class="page-counter" id="page-counter">Trang 1 / 1</span>
+              </div>
               <input
                 type="text"
                 id="paper-title"
@@ -192,6 +196,7 @@
                 spellcheck="false"
                 data-placeholder="Viết bài giảng, tóm tắt kiến thức, dán ảnh (Ctrl+V) hoặc vẽ sơ đồ tại đây..."
               ></div>
+              <div class="page-guides" id="page-guides" aria-hidden="true"></div>
             </section>
           </section>
         </div>

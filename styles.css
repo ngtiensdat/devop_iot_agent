@@ -630,16 +630,99 @@ html, body {
   flex-shrink: 0;
 }
 
-/* The Paper Sheet */
+/* The A4 Paper Sheet */
 .paper-sheet {
-  min-height: 70dvh;
-  margin: 0;
+  position: relative;
+  width: 100%;
+  max-width: 794px;
+  min-height: 1123px;
+  margin: 0 auto;
   background: var(--paper);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--paper-shadow);
-  padding: 28px 34px 56px;
+  padding: 42px 54px 72px;
   transition: border-color 0.15s ease;
+}
+
+.paper-top-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.paper-top-meta .pane-label {
+  margin-bottom: 0;
+}
+
+.page-counter {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(24, 230, 103, 0.3);
+}
+
+/* Visual A4 Page Guides */
+.page-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.page-guide-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--border);
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 14px 0;
+}
+
+.page-guide-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+/* Manual Word-style Page Break */
+.page-break {
+  margin: 26px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  user-select: none;
+}
+
+.page-break::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--accent);
+  opacity: 0.55;
+}
+
+.page-break-label {
+  position: relative;
+  background: var(--paper);
+  color: var(--accent-ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(24, 230, 103, 0.4);
 }
 
 .paper-sheet.drag-over {
@@ -1302,25 +1385,43 @@ html, body {
   }
 }
 
-/* Print / Export PDF */
+/* Print / Export PDF (A4) */
+@page {
+  size: A4;
+  margin: 18mm;
+}
+
 @media print {
   body {
     background: #fff;
     color: #000;
   }
-  .topbar, .sidebar, .sidebar-backdrop, .content-header, .paper-toolbar, .lesson-footer, .toast, .ai-panel {
+  .topbar, .sidebar, .sidebar-backdrop, .content-header, .paper-toolbar, .lesson-footer, .toast, .ai-panel, .guide-pane, .col-resizer, .split-tabs, .page-guides, .paper-top-meta {
     display: none !important;
   }
-  .app-shell, .workspace, .main-content {
+  .app-shell, .workspace, .main-content, .split-workspace, .note-pane {
     display: block;
     height: auto;
     overflow: visible;
     padding: 0;
+    margin: 0;
   }
   .paper-sheet {
     box-shadow: none;
     border: none;
     padding: 0;
+    margin: 0;
     max-width: 100%;
+    min-height: auto;
+  }
+  .page-break {
+    break-after: page;
+    page-break-after: always;
+    margin: 0;
+    height: 0;
+    visibility: hidden;
+  }
+  .page-break-label {
+    display: none;
   }
 }
