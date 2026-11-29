@@ -374,6 +374,29 @@ html, body {
   align-items: start;
 }
 
+/* Desktop Column Toggles */
+@media (min-width: 1021px) {
+  .workspace.hide-sidebar .sidebar,
+  .workspace.hide-sidebar #resizer-sidebar {
+    display: none;
+  }
+
+  .split-workspace.hide-guide {
+    grid-template-columns: 1fr;
+  }
+
+  .split-workspace.hide-guide .guide-pane,
+  .split-workspace.hide-guide #resizer-split {
+    display: none;
+  }
+}
+
+.btn-col-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
 /* Draggable Column Resizers */
 .col-resizer {
   width: 8px;

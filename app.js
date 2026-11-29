@@ -46,6 +46,9 @@ const el = {
   tabPaneNote: document.getElementById("tab-pane-note"),
   resizerSidebar: document.getElementById("resizer-sidebar"),
   resizerSplit: document.getElementById("resizer-split"),
+  btnToggleSidebar: document.getElementById("btn-toggle-sidebar"),
+  btnToggleGuide: document.getElementById("btn-toggle-guide"),
+  workspaceEl: document.querySelector(".workspace"),
   paperSheet: document.getElementById("paper-sheet"),
   paperTitle: document.getElementById("paper-title"),
   paperBody: document.getElementById("paper-body"),
@@ -1270,8 +1273,9 @@ function bindEvents() {
     sendChatMessage(text);
   });
 
-  // Column Resizers (Desktop)
+  // Column Resizers & Toggles (Desktop)
   initColumnResizers();
+  initColumnToggles();
 }
 
 // ==================== IDE CODE CARDS (LIVE HIGHLIGHT + INDENT) ====================
@@ -1436,14 +1440,40 @@ function hydrateCodeCards(container) {
   });
 }
 
+function applyColumnVisibility(hideSidebar, hideGuide) {
+  el.workspaceEl?.classList.toggle("hide-sidebar", Boolean(hideSidebar));
+  el.splitWorkspace?.classList.toggle("hide-guide", Boolean(hideGuide));
+  el.btnToggleSidebar?.classList.toggle("btn-col-active", !hideSidebar);
+  el.btnToggleGuide?.classList.toggle("btn-col-active", !hideGuide);
+}
+
+function initColumnToggles() {
+  el.btnToggleSidebar?.addEventListener("click", () => {
+    const next = !el.workspaceEl.classList.contains("hide-sidebar");
+    const hideGuide = el.splitWorkspace.classList.contains("hide-guide");
+    applyColumnVisibility(next, hideGuide);
+    saveLayoutPrefs({ hideSidebar: next });
+  });
+  el.btnToggleGuide?.addEventListener("click", () => {
+    const hideSidebar = el.workspaceEl.classList.contains("hide-sidebar");
+    const next = !el.splitWorkspace.classList.contains("hide-guide");
+    applyColumnVisibility(hideSidebar, next);
+    saveLayoutPrefs({ hideGuide: next });
+  });
+}
+
 function loadLayoutPrefs() {
   try {
     const prefs = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null");
-    if (!prefs) return;
+    if (!prefs) {
+      applyColumnVisibility(false, false);
+      return;
+    }
     if (prefs.sidebarW) document.documentElement.style.setProperty("--sidebar-w", prefs.sidebarW);
     if (prefs.guidePct) document.documentElement.style.setProperty("--guide-pct", prefs.guidePct);
+    applyColumnVisibility(Boolean(prefs.hideSidebar), Boolean(prefs.hideGuide));
   } catch {
-    // ignore
+    applyColumnVisibility(false, false);
   }
 }
 
