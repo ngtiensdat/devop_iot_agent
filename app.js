@@ -1,7 +1,7 @@
 import { CATEGORIES, DEFAULT_NOTES } from "./data/curriculum.js";
 
-const STORAGE_KEY = "devop_iot_agent_notes_v3";
-const LEGACY_KEY = "devop_iot_agent_notes_v2";
+const STORAGE_KEY = "devop_iot_agent_notes_v4";
+const LEGACY_KEY = "devop_iot_agent_notes_v3";
 const PROGRESS_KEY = "devop_iot_agent_progress_v1";
 const THEME_KEY = "devop_iot_agent_theme_v1";
 
